@@ -4,8 +4,9 @@
   "description": "企业级应用框架",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js",
-    "dev": "nodemon index.js",
+    "dev": "set \"_ENV=local\"&& nodemon ./index.js",
+    "beta": "set \"_ENV=beta\"&& nodemon ./index.js",
+    "prod": "set \"_ENV=production\"&& nodemon ./index.js",
     "lint": "eslint --quiet --ext js,vue ."
   },
   "repository": {
