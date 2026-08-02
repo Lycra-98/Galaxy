@@ -33,9 +33,9 @@ module.exports = (app) => {
         name = name.replace(/[_-][a-z]/ig, (s) => s.substring(1).toUpperCase());
 
         // 挂载middleware到内存app对象中
-        let tempMiddlware = middlewares;
+        let tempMiddleware = middlewares;
         const names = name.split(sep);
-        for (let i = 0; len = names.length, i < len; i++) {
+        for (let i = 0, len = names.length; i < len; i++) {
             if (i === len - 1) {
                 tempMiddleware[name[i]] = require(path.resolve(file))(app);
             } else {

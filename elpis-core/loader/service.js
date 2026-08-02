@@ -35,12 +35,12 @@ module.exports = (app) => {
         // 挂载service到内存app对象中
         let tempService = service;
         const names = name.split(sep);
-        for (let i = 0; len = names.length, i < len; i++) {
+        for (let i = 0, len = names.length; i < len; i++) {
             if (i === len - 1) { // 文件
                 const ServiceModule = require(path.resolve(file))(app);
                 tempService[name[i]] = new ServiceModule();
             } else { // 文件夹
-                if (!tempService[name[i]]) { { a: {}} {a: {b: {}}}可以直接a.b.c调用
+                if (!tempService[name[i]]) { // { a: {}} {a: {b: {}}}可以直接a.b.c调用
                     tempService[name[i]] = {};
                 }
                 tempService = tempService[name[i]];

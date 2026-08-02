@@ -75,12 +75,12 @@ module.exports = {
 
         // 启动服务
         try {
-            const prot = process.env.PORT || 8080;
+            const port = process.env.PORT || 8080;
             const host = process.env.IP || '0.0.0.0';
-            app.listen(prot, host);
-            console.log(`Server running at http://${host}:${prot}/`);
+            app.listen(port, host);
+            console.log(`Server running at http://${host}:${port}/`);
         } catch (error) {
-            console.error(e);
+            console.error(error);
         }
     }
 }

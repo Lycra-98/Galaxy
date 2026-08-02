@@ -25,7 +25,7 @@ module.exports = (app) => {
     })
 
     // 路由兜底(健壮性)
-    router.get('*', async (ctx, next) => {
+    router.get('(.*)', async (ctx, next) => {
         ctx.status = 302; // 临时重定向
         ctx.redirect(`${app?.options?.homePage ?? '/'}`);
     })

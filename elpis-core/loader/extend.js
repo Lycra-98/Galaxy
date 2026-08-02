@@ -20,7 +20,6 @@ module.exports = (app) => {
     const fileList = glob.sync(path.resolve(extendPath, `.${sep}**${sep}**.js`));
 
     //  遍历所有文件目录，把内容加载到 app.controllers下
-    const extend = {};
     fileList.forEach((file) => {
         // 提取文件名称
         let name = path.resolve(file);
@@ -37,9 +36,7 @@ module.exports = (app) => {
                 return;
             }
         }
-
         // 挂载extend到app上
-        app.extend = extend
+        app[name] = require(path.resolve(file))(app);
     });
-    app.extend = extend;
 }

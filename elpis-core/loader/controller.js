@@ -35,12 +35,12 @@ module.exports = (app) => {
         // 挂载controller到内存app对象中
         let tempController = controller;
         const names = name.split(sep);
-        for (let i = 0; len = names.length, i < len; i++) {
+        for (let i = 0, len = names.length; i < len; i++) {
             if (i === len - 1) { // 文件
                 const ControllerModule = require(path.resolve(file))(app);
                 tempController[name[i]] = new ControllerModule();
             } else { // 文件夹
-                if (!tempController[name[i]]) { { a: {}} {a: {b: {}}}可以直接a.b.c调用
+                if (!tempController[name[i]]) { // { a: {}} {a: {b: {}}}可以直接a.b.c调用
                     tempController[name[i]] = {};
                 }
                 tempController = tempController[name[i]];
