@@ -42,5 +42,4 @@ module.exports = (app) => {
 
     // 覆盖并加载config配置
     app.config = Object.assign({}, defaultConfig, envConfig);
-    console.log('app.cinfig:', app.config);
 }

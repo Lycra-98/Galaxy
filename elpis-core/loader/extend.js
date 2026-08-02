@@ -17,7 +17,7 @@ const { sep } = path;
 module.exports = (app) => {
     // 读取app/extend/** */.js下所有的文件
     const extendPath = path.resolve(app.businessPath, `.${sep}extend`);
-    const fileList = glob.sync(path.resolve(extendPath, `.${sep}**${sep}**.js`));
+    const fileList = glob.sync(path.resolve(extendPath, `.${sep}**${sep}**.js`), { windowsPathsNoEscape: true });
 
     //  遍历所有文件目录，把内容加载到 app.controllers下
     fileList.forEach((file) => {

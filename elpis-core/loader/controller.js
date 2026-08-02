@@ -19,7 +19,7 @@ const { sep } = path;
 module.exports = (app) => {
     // 读取app/controller//**/**.js下所有的文件
     const controllerPath = path.resolve(app.businessPath, `.${sep}controller`);
-    const fileList = glob.sync(path.resolve(controllerPath, `.${sep}**${sep}**.js`));
+    const fileList = glob.sync(path.resolve(controllerPath, `.${sep}**${sep}**.js`), { windowsPathsNoEscape: true });
 
     //  遍历所有文件目录，把内容加载到 app.controllers下
     const controller = {};
@@ -38,12 +38,12 @@ module.exports = (app) => {
         for (let i = 0, len = names.length; i < len; i++) {
             if (i === len - 1) { // 文件
                 const ControllerModule = require(path.resolve(file))(app);
-                tempController[name[i]] = new ControllerModule();
+                tempController[names[i]] = new ControllerModule();
             } else { // 文件夹
-                if (!tempController[name[i]]) { // { a: {}} {a: {b: {}}}可以直接a.b.c调用
-                    tempController[name[i]] = {};
+                if (!tempController[names[i]]) { // { a: {}} {a: {b: {}}}可以直接a.b.c调用
+                    tempController[names[i]] = {};
                 }
-                tempController = tempController[name[i]];
+                tempController = tempController[names[i]];
             }
         }
     });

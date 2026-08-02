@@ -1,0 +1,8 @@
+{
+  "files.associations": {
+    "*.tpl": "njk"
+  },
+  "emmet.includeLanguages": {
+    "njk": "html"
+  }
+}

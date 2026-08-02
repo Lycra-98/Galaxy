@@ -19,7 +19,7 @@ const { sep } = path;
 module.exports = (app) => {
     // 读取app/service//**/**.js下所有的文件
     const servicePath = path.resolve(app.businessPath, `.${sep}service`);
-    const fileList = glob.sync(path.resolve(servicePath, `.${sep}**${sep}**.js`));
+    const fileList = glob.sync(path.resolve(servicePath, `.${sep}**${sep}**.js`), { windowsPathsNoEscape: true });
 
     //  遍历所有文件目录，把内容加载到 app.services下
     const service = {};
@@ -38,12 +38,12 @@ module.exports = (app) => {
         for (let i = 0, len = names.length; i < len; i++) {
             if (i === len - 1) { // 文件
                 const ServiceModule = require(path.resolve(file))(app);
-                tempService[name[i]] = new ServiceModule();
+                tempService[names[i]] = new ServiceModule();
             } else { // 文件夹
-                if (!tempService[name[i]]) { // { a: {}} {a: {b: {}}}可以直接a.b.c调用
-                    tempService[name[i]] = {};
+                if (!tempService[names[i]]) { // { a: {}} {a: {b: {}}}可以直接a.b.c调用
+                    tempService[names[i]] = {};
                 }
-                tempService = tempService[name[i]];
+                tempService = tempService[names[i]];
             }
         }
     });
