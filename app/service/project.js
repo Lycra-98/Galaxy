@@ -1,5 +1,6 @@
 module.exports = (app) => {
-    return class PorjectService {
+    const BaseService = require('./base')(app);
+    return class ProjectService extends BaseService {
         async getList() {
             return [{
                 name: 'project1',

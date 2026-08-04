@@ -20,7 +20,6 @@ module.exports = (app) => {
     // 读取app/middleware//**/**.js下所有的文件
     const middlewarePath = path.resolve(app.businessPath, `.${sep}middleware`);
     const fileList = glob.sync(path.resolve(middlewarePath, `.${sep}**${sep}**.js`), { windowsPathsNoEscape: true });
-
     //  遍历所有文件目录，把内容加载到 app.middlewares下
     const middlewares = {};
     fileList.forEach((file) => {
