@@ -12,12 +12,12 @@ module.exports = (app) => {
         }
         // 获取请求参数
         const { body, query, headers } = ctx.request;
-        const { path, params, method } = ctx;
+        const { path, method, params } = ctx;
 
         app.logger.info(`[${method} ${path} body: ${JSON.stringify(body)}]`);
-        app.logger.info(`[${method} ${path} body: ${JSON.stringify(query)}]`);
-        app.logger.info(`[${method} ${path} body: ${JSON.stringify(params)}]`);
-        app.logger.info(`[${method} ${path} body: ${JSON.stringify(headers)}]`);
+        app.logger.info(`[${method} ${path} query: ${JSON.stringify(query)}]`);
+        app.logger.info(`[${method} ${path} params: ${JSON.stringify(params)}]`);
+        app.logger.info(`[${method} ${path} headers: ${JSON.stringify(headers)}]`);
 
         const schema = app.routerSchema[path]?.[method.toLowerCase()];
 

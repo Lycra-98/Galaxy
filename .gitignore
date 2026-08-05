@@ -1,3 +1,5 @@
 /node_modules
 config/config.local.js
 package-lock.json
+/logs
+/.vscode

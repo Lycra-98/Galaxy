@@ -37,7 +37,7 @@ module.exports = (app) => {
             envConfig = require(path.resolve(configPath, `.${sep}config.prod.js`));
         }
     } catch (error) {
-        console.log('[exception] there is no env.config file');
+        console.log(`[exception] error:${JSON.stringify(error)}`);
     }
 
     // 覆盖并加载config配置

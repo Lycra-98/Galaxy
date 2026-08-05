@@ -26,6 +26,4 @@ module.exports = (app) => {
     app.use(app.middlewares.errorHandler)
     // 引入签名合法性校验
     app.use(app.middlewares.apiSignVerify)
-    // 引入api参数校验
-    app.use(app.middlewares.apiParamsVerify)
 }

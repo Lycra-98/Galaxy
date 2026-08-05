@@ -3,13 +3,13 @@ const path = require('path');
 const { sep } = path;
 const env = require('./env');
 
-const middlewareLoader = require('./loader/middleware');
-const routerLoader = require('./loader/router');
-const serviceLoader = require('./loader/service');
 const configLoader = require('./loader/config');
-const routerSchemaLoader = require('./loader/router-schema');
 const extendLoader = require('./loader/extend');
+const middlewareLoader = require('./loader/middleware');
 const controllerLoader = require('./loader/controller');
+const serviceLoader = require('./loader/service');
+const routerSchemaLoader = require('./loader/router-schema');
+const routerLoader = require('./loader/router');
 
 module.exports = {
     /* 
@@ -37,13 +37,17 @@ module.exports = {
         app.env = env(app);
         console.log(`-- [start] env: ${app.env.get()} --`);
 
+        // 加载 config
+        configLoader(app);
+        console.log(`-- [start] load config done --`);
+
+        // 加载 extend
+        extendLoader(app);
+        console.log(`-- [start] load extend done --`);
+
         // 加载 middleware
         middlewareLoader(app);
         console.log(`-- [start] load middleware done --`);
-
-        // 加载 routerSchema
-        routerSchemaLoader(app);
-        console.log(`-- [start] load routerSchema done --`);
 
         // 加载 controller
         controllerLoader(app);
@@ -53,13 +57,9 @@ module.exports = {
         serviceLoader(app);
         console.log(`-- [start] load service done --`);
 
-        // 加载 config
-        configLoader(app);
-        console.log(`-- [start] load config done --`);
-
-        // 加载 extend
-        extendLoader(app);
-        console.log(`-- [start] load extend done --`);
+        // 加载 routerSchema
+        routerSchemaLoader(app);
+        console.log(`-- [start] load routerSchema done --`);
 
         // 注册全局中间件
         try {
