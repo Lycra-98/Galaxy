@@ -115,6 +115,32 @@ function buildProdTags(base, chunkFileName, cssFiles) {
     return tags.join('\n');
 }
 
+/**
+ * 收集某个入口 chunk 需要的全部 CSS
+ *
+ * 不能只看入口 chunk 自己的 viteMetadata.importedCss —— 入口通常会 import 其它 chunk
+ * （vendor / 共享 chunk），这些 chunk 的 CSS 也必须进 .tpl，否则生产页面样式不全。
+ * 所以沿 chunk.imports 做一次深度遍历。
+ */
+function collectCssFiles(bundle, entryChunk) {
+    const cssFiles = new Set();
+    const visited = new Set();
+
+    const walk = (chunk) => {
+        if (!chunk || chunk.type !== 'chunk' || visited.has(chunk.fileName)) { return; }
+        visited.add(chunk.fileName);
+
+        const imported = (chunk.viteMetadata && chunk.viteMetadata.importedCss) || [];
+        for (const cssFile of imported) { cssFiles.add(cssFile); }
+
+        for (const dep of (chunk.imports || [])) { walk(bundle[dep]); }
+    };
+
+    walk(entryChunk);
+
+    return [...cssFiles];
+}
+
 /** 把哨兵插到第 2 行（第 1 行是 <!DOCTYPE html>） */
 function withSentinel(html, mode) {
     const lines = html.split(/\r?\n/);
@@ -193,10 +219,10 @@ module.exports = (options = {}) => {
                     continue;
                 }
 
-                // CSS：优先从 Vite 元数据取；为空时按「入口名前缀」兜底
-                // （CSS 可能被 manualChunks 归到 common，入口 chunk 上拿不到）
-                let cssFiles = [...((entryChunk.viteMetadata && entryChunk.viteMetadata.importedCss) || [])];
+                // CSS：沿入口 chunk 的静态 import 图收集
+                let cssFiles = collectCssFiles(bundle, entryChunk);
 
+                // 兜底：图里拿不到时，按「入口名前缀」在产物里找（B.4 的兜底策略）
                 if (!cssFiles.length) {
                     cssFiles = Object.values(bundle)
                         .filter(file => file.type === 'asset'

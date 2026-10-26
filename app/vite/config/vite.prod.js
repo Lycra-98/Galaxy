@@ -68,16 +68,17 @@ module.exports = {
                 },
 
                 /**
-                 * 对应 webpack 的两个 cacheGroup（B.1#18）
-                 *   node_modules → vendor
-                 *   common / widgets → common
-                 * 语义不完全等价（rollup 的分包边界以模块图为准），承认差异
+                 * ⚠️ 这里**故意不设 manualChunks**（与原计划 B.1#18 不同）。
+                 *
+                 * 实测：在 Vite 8 / Rolldown 下照 webpack 的 vendor+common 规则写 manualChunks，
+                 * 会把各入口自身的模块并入共享 chunk，产出 **29 字节的空入口 chunk**，
+                 * 同时入口 chunk 的 viteMetadata.importedCss 变空
+                 * → .tpl 里丢 CSS 链接 → 生产页面样式全丢。
+                 *
+                 * 稳定面的第一优先级是「dashboard 行为不能少」，所以放弃 chunk 命名对齐，
+                 * 交给 Rolldown 默认分包（多入口场景下是安全的）。
+                 * 记为已知差异；若要优化缓存粒度，应改用 Rolldown 的 advancedChunks。
                  */
-                manualChunks(id) {
-                    if (id.includes('node_modules')) { return 'vendor'; }
-                    if (/[\\/](common|widgets)[\\/]/.test(id)) { return 'common'; }
-                    return undefined;
-                }
             }
         }
     }
