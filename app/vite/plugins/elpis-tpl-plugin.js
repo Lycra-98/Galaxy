@@ -84,6 +84,37 @@ function pruneStaleTpls(validNames) {
     return removed;
 }
 
+/**
+ * D7-③：补齐 1.0 的清空语义
+ * 1.0 的 CleanWebpackPlugin 是**整目录**清空；Vite 的 emptyOutDir 只清 dist/prod，
+ * 父目录 app/public/dist/*.tpl 不会被清，所以 prod 写入前自己清一遍。
+ * @returns {string[]} 被删掉的文件名
+ */
+function clearAllTpls() {
+    const dir = tplOutDir();
+    if (!fs.existsSync(dir)) { return []; }
+
+    const removed = [];
+    for (const fileName of fs.readdirSync(dir)) {
+        if (!fileName.endsWith('.tpl')) { continue; }
+        fs.unlinkSync(path.resolve(dir, fileName));
+        removed.push(fileName);
+    }
+
+    return removed;
+}
+
+/** prod: 用构建产物文件名拼脚本与样式标签（B.1#27：crossorigin 必须自己加） */
+function buildProdTags(base, chunkFileName, cssFiles) {
+    const tags = [`<script type="module" src="${base}${chunkFileName}" crossorigin></script>`];
+
+    for (const cssFile of cssFiles) {
+        tags.push(`<link rel="stylesheet" href="${base}${cssFile}" crossorigin />`);
+    }
+
+    return tags.join('\n');
+}
+
 /** 把哨兵插到第 2 行（第 1 行是 <!DOCTYPE html>） */
 function withSentinel(html, mode) {
     const lines = html.split(/\r?\n/);
@@ -102,11 +133,18 @@ module.exports = (options = {}) => {
     const mode = options.mode === 'prod' ? 'prod' : 'dev';
     const origin = options.origin || 'http://127.0.0.1:9002';
 
+    // prod 分支要用真实的 base（vite.prod.js 里是 '/dist/prod/'）
+    let resolvedBase = '/dist/prod/';
+
     return {
         name: 'elpis-tpl-plugin',
 
         // dev 只在 serve 阶段生效，prod 只在 build 阶段生效
         apply: mode === 'dev' ? 'serve' : 'build',
+
+        configResolved(config) {
+            resolvedBase = config.base || resolvedBase;
+        },
 
         // ===== dev 分支 =====
         configureServer() {
@@ -129,6 +167,57 @@ module.exports = (options = {}) => {
 
             console.log(`[elpis-tpl] dev 已生成 ${entryNames.length} 个 .tpl → ${tplOutDir()}`);
             console.log(`[elpis-tpl]   入口: ${entryNames.join(', ')}`);
+            if (removed.length) {
+                console.log(`[elpis-tpl]   清理陈旧 .tpl: ${removed.join(', ')}`);
+            }
+        },
+
+        // ===== prod 分支 =====
+        generateBundle(_outputOptions, bundle) {
+            if (mode !== 'prod') { return; }
+
+            const entryNames = Object.keys(allEntries);
+            const template = fs.readFileSync(templatePath(), 'utf8');
+
+            const cleared = clearAllTpls();
+            const written = [];
+
+            for (const entryName of entryNames) {
+                // 找这个入口对应的 entry chunk
+                const entryChunk = Object.values(bundle).find(
+                    file => file.type === 'chunk' && file.isEntry && file.name === entryName
+                );
+
+                if (!entryChunk) {
+                    console.warn(`[elpis-tpl] prod 未找到入口 chunk: ${entryName}（跳过）`);
+                    continue;
+                }
+
+                // CSS：优先从 Vite 元数据取；为空时按「入口名前缀」兜底
+                // （CSS 可能被 manualChunks 归到 common，入口 chunk 上拿不到）
+                let cssFiles = [...((entryChunk.viteMetadata && entryChunk.viteMetadata.importedCss) || [])];
+
+                if (!cssFiles.length) {
+                    cssFiles = Object.values(bundle)
+                        .filter(file => file.type === 'asset'
+                            && file.fileName.endsWith('.css')
+                            && path.basename(file.fileName).startsWith(entryName))
+                        .map(file => file.fileName);
+                }
+
+                const tags = buildProdTags(resolvedBase, entryChunk.fileName, cssFiles);
+
+                writeTpl(entryName, withSentinel(injectTags(template, tags), 'prod'));
+                written.push(`${entryName} (js=${entryChunk.fileName}, css=${cssFiles.length})`);
+            }
+
+            const removed = pruneStaleTpls(entryNames);
+
+            console.log(`[elpis-tpl] prod 已生成 ${written.length} 个 .tpl → ${tplOutDir()}`);
+            written.forEach(line => console.log(`[elpis-tpl]   ${line}`));
+            if (cleared.length) {
+                console.log(`[elpis-tpl]   写入前清空旧 .tpl: ${cleared.length} 个`);
+            }
             if (removed.length) {
                 console.log(`[elpis-tpl]   清理陈旧 .tpl: ${removed.join(', ')}`);
             }

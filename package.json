@@ -54,6 +54,7 @@
     "pinia": "^2.1.6",
     "style-loader": "^3.3.4",
     "superagent": "^8.1.2",
+    "terser": "^5.51.2",
     "thread-loader": "^4.0.4",
     "vite": "^8.3.5",
     "vue": "^3.3.4",
