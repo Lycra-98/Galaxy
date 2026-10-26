@@ -67,21 +67,3 @@ webpack 版支持业务仓通过 `cwd/app/webpack.config.js` 覆盖构建配置�
 
 本轮不做的原因：优先保证产物与行为不变，配置覆盖钩子的使用面较小。
 若要补，可选方案：改为 `cwd/app/vite.config.js` + `mergeConfig`，或用插件扩展位替代。
-
-## 已验证项（2026-10-26 实做）
-
-| 项 | 结果 |
-|----|------|
-| 开发服务 | `9002/@vite/client` → 200，含 HMR 客户端 |
-| 入口编译 | 入口模块 → 200，返回转换后 JS；alias 已解析；`.vue` 返回 `_sfc_main` |
-| 开发模板 | `.tpl` 第 2 行是 `<!-- elpis-tpl dev -->`，含 9002 的 `@vite/client` 与入口 URL；陈旧 `entry.ghost.tpl` 会被清掉 |
-| 页面渲染 | 8080 页面 200，`<title>` 已被替换 |
-| HMR | Vite 输出 `hmr update`，页面未整页刷新（marker 存活 + navigation 计数=1） |
-| 生产产物 | `dist/prod/{js,css,images}` 齐备；每个 `.tpl` 的全部资源引用均可 200 取到 |
-| 生产模板 | `.tpl` 第 2 行是 `<!-- elpis-tpl prod -->`，含 `/dist/prod/` 脚本与 CSS `<link>`（带 `crossorigin`） |
-| console 处理 | 真实 `console.log` 调用 0 处、`console.error` 保留 14 处（注：产物里仍能 grep 到 1 处 `console.log`，那是 ajv 源码里的字符串字面量，不是调用，压缩器删不掉） |
-| 扩展位兜底 | 业务未提供扩展位时回落到 `blank.js`（ESM），页面不白屏 |
-| 依赖清理 | `app/webpack/` 与 webpack 依赖已移除；`npm run lint` 通过 |
-
-样式部分做了双重验证（具体计算样式值 + 与 webpack 版像素级比对，13/13 区域一致），
-细节见仓库外的本地执行记录。
