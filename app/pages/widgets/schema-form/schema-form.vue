@@ -17,7 +17,9 @@
 import { ref, toRefs, provide } from 'vue';
 import FormItemConfig from './form-item-config.js';
 
-const Ajv = require('ajv');
+// B.5-②：Vite dev 走原生 ESM，require 会直接报 "require is not defined"
+import Ajv from 'ajv';
+
 const ajv = new Ajv();
 provide('ajv', ajv);
 

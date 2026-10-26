@@ -1,4 +1,7 @@
-const md5 = require('md5');
+// B.5-①：webpack 的 ProvidePlugin 给过全局 axios，Vite 没有等价物，必须显式 import
+import axios from 'axios';
+// B.5-②：Vite dev 走原生 ESM，require 会直接报 "require is not defined"
+import md5 from 'md5';
 import { ElMessage } from 'element-plus';
 
 /**
