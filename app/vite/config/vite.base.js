@@ -13,6 +13,13 @@ const fs = require('fs');
 const glob = require('glob');
 const path = require('path');
 
+// @vitejs/plugin-vue 是 ESM 包；Node 22.12+ 的 require(ESM) 能拿到，
+// 但不同版本可能给到命名空间对象，这里统一取 default。
+const vuePluginModule = require('@vitejs/plugin-vue');
+const vuePlugin = typeof vuePluginModule === 'function'
+    ? vuePluginModule
+    : vuePluginModule.default;
+
 const { sep } = path;
 
 // 框架自己的 pages 根目录
@@ -104,6 +111,10 @@ const alias = {
 scanEntries();
 
 const baseConfig = {
+    // 插件：Vue SFC 编译。elpis-tpl-plugin 由 dev.js / prod.js 各自追加，
+    // 因为它需要知道自己跑在 dev 还是 prod（写不同形态的 .tpl）
+    plugins: [vuePlugin()],
+
     resolve: {
         alias,
 
