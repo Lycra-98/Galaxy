@@ -121,24 +121,35 @@ function buildProdTags(base, chunkFileName, cssFiles) {
  * 不能只看入口 chunk 自己的 viteMetadata.importedCss —— 入口通常会 import 其它 chunk
  * （vendor / 共享 chunk），这些 chunk 的 CSS 也必须进 .tpl，否则生产页面样式不全。
  * 所以沿 chunk.imports 做一次深度遍历。
+ *
+ * ⚠️ 顺序很重要：必须是**后序**（先依赖、后自己）。
+ * 这样第三方库的 CSS（element-plus 那 350KB）排在框架/业务样式之前，
+ * 与 webpack 时代 `vender.css` → `entry.*.css` 的层叠顺序一致。
+ * 如果顺序反了，element-plus 的规则会盖掉同特异性的框架样式。
+ *
+ * @returns {string[]} CSS 文件名（依赖在前）
  */
 function collectCssFiles(bundle, entryChunk) {
-    const cssFiles = new Set();
+    const ordered = [];
     const visited = new Set();
 
     const walk = (chunk) => {
         if (!chunk || chunk.type !== 'chunk' || visited.has(chunk.fileName)) { return; }
         visited.add(chunk.fileName);
 
-        const imported = (chunk.viteMetadata && chunk.viteMetadata.importedCss) || [];
-        for (const cssFile of imported) { cssFiles.add(cssFile); }
-
+        // 先递归依赖（后序）
         for (const dep of (chunk.imports || [])) { walk(bundle[dep]); }
+
+        // 再收自己的
+        const imported = (chunk.viteMetadata && chunk.viteMetadata.importedCss) || [];
+        for (const cssFile of imported) {
+            if (!ordered.includes(cssFile)) { ordered.push(cssFile); }
+        }
     };
 
     walk(entryChunk);
 
-    return [...cssFiles];
+    return ordered;
 }
 
 /** 把哨兵插到第 2 行（第 1 行是 <!DOCTYPE html>） */
