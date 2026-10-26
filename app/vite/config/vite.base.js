@@ -56,7 +56,7 @@ function handleFile(file) {
  *   ① 框架自己的 pages：path.resolve(__dirname, '../../pages/**\/entry.*.js')
  *   ② 业务仓的 pages：  path.resolve(process.cwd(), './app/pages/**\/entry.*.js')
  *
- * 顺序很重要：先框架、后业务，同名入口由业务覆盖框架（决策 D2）。
+ * 顺序很重要：先框架、后业务，同名入口由业务覆盖框架（与 webpack 侧一致）。
  *
  * windowsPathsNoEscape 不能省：glob v8 在 Windows 上默认把 \ 当转义符，
  * 用 path.resolve 拼出来的反斜杠 pattern 会匹配到 0 个文件。
@@ -76,7 +76,7 @@ function scanEntries() {
 }
 
 /**
- * alias —— 与 webpack 侧一字不差（稳定面 #10）
+ * alias —— 与 webpack 侧保持完全一致
  *
  * 18 条 = 1 条 vue + 12 条 $elpis* + 5 个业务扩展位
  * 注意：不含 4 条 @babel/runtime/*。本仓没装 @babel/runtime，
@@ -123,7 +123,7 @@ const baseConfig = {
         //（element-plus / moment 都 import .json）与 .mjs
         extensions: ['.js', '.vue', '.less', '.css', '.mjs', '.json'],
 
-        // Vite 需要显式 dedupe；webpack 靠 alias.vue = require.resolve('vue') 就够了（B.1#15）
+        // Vite 需要显式 dedupe；webpack 靠 alias.vue = require.resolve('vue') 就够了
         dedupe: ['vue', 'element-plus']
     },
 

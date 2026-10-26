@@ -1,8 +1,9 @@
 // 引入 eplis-core
 const ElpisCore = require('./elpis-core');
 // 引入前端工程化构建方法
-// ✅ 已从 app/webpack 切到 app/vite（稳定面 #1：frontendBuild 签名与取值都不变，
-//    这里只允许 require 路径变化）
+// 已从 app/webpack 切到 app/vite。
+// 对外契约不变：frontendBuild(env) 的签名与取值（'local' / 'production'）保持原样，
+// 这里只允许 require 路径变化。
 const FEBuildDev = require('./app/vite/dev.js');
 const FEBuildProd = require('./app/vite/prod.js');
 

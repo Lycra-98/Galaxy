@@ -1,6 +1,6 @@
-// B.5-①：webpack 的 ProvidePlugin 给过全局 axios，Vite 没有等价物，必须显式 import
+// webpack 时代靠 ProvidePlugin 注入全局 axios，Vite 没有等价物，必须显式 import
 import axios from 'axios';
-// B.5-②：Vite dev 走原生 ESM，require 会直接报 "require is not defined"
+// Vite 的 dev 走原生 ESM，CJS 的 require 会直接报 "require is not defined"
 import md5 from 'md5';
 import { ElMessage } from 'element-plus';
 

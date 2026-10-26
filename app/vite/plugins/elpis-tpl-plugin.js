@@ -1,20 +1,20 @@
 /**
  * elpis-tpl-plugin —— 自研 Vite 插件，替代 HtmlWebpackPlugin 产出 .tpl
  *
- * 这是整条迁移链最关键的一块（B.1#4：Vite 无对应物，必须自研）。
+ * 这是整条迁移链最关键的一块：webpack 有 HtmlWebpackPlugin，Vite 没有对应物，必须自研。
  * 服务端渲染要的是 `.tpl`，不是 Vite 官方的 index.html。
  *
  * 两个分支：
  *   dev  （configureServer）  写 9002 的绝对 URL：/@vite/client + 入口模块 URL
  *   prod （generateBundle）   反查产物里的入口 chunk 与 CSS，写 /dist/prod/ 绝对路径
  *
- * 决策 D7 的三重防护：
- *   ① 验证互斥：prod 构建前必须先停 dev server（写进 prod 分支的调用方约定，不在这里实现）
+ * 三重防护（dev 与 prod 会写同一个 .tpl 路径，必须靠这三条区分/兜底）：
+ *   ① 验证互斥：prod 构建前必须先停 dev server（调用方约定，不在插件里实现）
  *   ② 哨兵注释：dev 写 `<!-- elpis-tpl dev -->`、prod 写 `<!-- elpis-tpl prod -->`，
  *      插在 `<!DOCTYPE html>` 之后第一行，`head -n 2` 即可辨别
  *   ③ 白名单清理：两分支写完都按 allEntries 清掉陈旧的 .tpl
- *      —— 1.0 的 CleanWebpackPlugin 是整目录清空，Vite 的 emptyOutDir 只清 dist/prod，
- *         父目录的 *.tpl 不会动，已删除入口的旧 tpl 会永久残留
+ *      —— webpack 时代 CleanWebpackPlugin 是整目录清空，而 Vite 的 emptyOutDir
+ *         只清 dist/prod，父目录的 *.tpl 不会动，已删除入口的旧 tpl 会永久残留
  */
 const fs = require('fs');
 const path = require('path');
@@ -40,7 +40,7 @@ function toModuleUrl(file) {
         : '/@fs/' + abs.split(path.sep).join('/');
 }
 
-/** 模板源：业务仓提供则覆盖，否则用框架自带的 app/view/entry.tpl（稳定面 #7） */
+/** 模板源：业务仓提供则覆盖，否则用框架自带的 app/view/entry.tpl */
 function templatePath() {
     const businessTpl = path.resolve(process.cwd(), './app/view/entry.tpl');
     return fs.existsSync(businessTpl)
@@ -48,7 +48,7 @@ function templatePath() {
         : path.resolve(__dirname, '../../view/entry.tpl');
 }
 
-/** .tpl 产物目录（稳定面 #6） */
+/** .tpl 产物目录：<cwd>/app/public/dist/ */
 function tplOutDir() {
     return path.resolve(process.cwd(), './app/public/dist');
 }
@@ -85,8 +85,8 @@ function pruneStaleTpls(validNames) {
 }
 
 /**
- * D7-③：补齐 1.0 的清空语义
- * 1.0 的 CleanWebpackPlugin 是**整目录**清空；Vite 的 emptyOutDir 只清 dist/prod，
+ * 补齐 webpack 时代的清空语义
+ * CleanWebpackPlugin 是**整目录**清空；Vite 的 emptyOutDir 只清 dist/prod，
  * 父目录 app/public/dist/*.tpl 不会被清，所以 prod 写入前自己清一遍。
  * @returns {string[]} 被删掉的文件名
  */
@@ -104,7 +104,7 @@ function clearAllTpls() {
     return removed;
 }
 
-/** prod: 用构建产物文件名拼脚本与样式标签（B.1#27：crossorigin 必须自己加） */
+/** prod: 用构建产物文件名拼脚本与样式标签（crossorigin 属性必须自己加，Vite 不会代劳） */
 function buildProdTags(base, chunkFileName, cssFiles) {
     const tags = [`<script type="module" src="${base}${chunkFileName}" crossorigin></script>`];
 
@@ -233,7 +233,7 @@ module.exports = (options = {}) => {
                 // CSS：沿入口 chunk 的静态 import 图收集
                 let cssFiles = collectCssFiles(bundle, entryChunk);
 
-                // 兜底：图里拿不到时，按「入口名前缀」在产物里找（B.4 的兜底策略）
+                // 兜底：图里拿不到时，按「入口名前缀」在产物里找
                 if (!cssFiles.length) {
                     cssFiles = Object.values(bundle)
                         .filter(file => file.type === 'asset'

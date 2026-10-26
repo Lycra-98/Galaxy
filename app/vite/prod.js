@@ -1,7 +1,7 @@
 /**
  * Vite 生产构建入口（对照 app/webpack/prod.js）
  *
- * 决策 D4：frontendBuild 必须保持**同步返回 undefined**，所以这里同样是
+ * frontendBuild 必须保持**同步返回 undefined**（对外契约），所以这里同样是
  * fire-and-forget 的 async IIFE。调用方感知不到失败，只保证这里打印明确错误。
  *
  * 注意 build 配置的合并方式：不能直接 `{...baseConfig, ...prodConfig}` ——
@@ -20,7 +20,7 @@ module.exports = () => {
 
             await build({
                 root: process.cwd(),
-                // 禁止 Vite 去找 vite.config.*（A.4#2）
+                // 禁止 Vite 去找 vite.config.*：构建器必须关在框架里
                 configFile: false,
                 ...baseConfig,
                 ...prodConfig,
