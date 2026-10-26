@@ -1,3 +1,4 @@
+const fs = require('fs');
 const glob = require('glob');
 const path = require('path');
 const webpack = require('webpack');
@@ -8,6 +9,11 @@ const HtmlWebpackPlugin = require('html-webpack-plugin');
 const pageEntries = {};
 const htmlWebpackPluginList = [];
 // 获取app/pages目录下所有入口文件(entry.xx.js)
+// 注意：这里只扫「业务仓」一棵树（cwd）。
+// 框架作为 npm 包被业务仓引用时，还需要再扫一棵 <框架>/app/pages 的树；
+// 但本项目里框架和业务是同一个仓（cwd == 框架根），两棵树会指向同一批文件，
+// 导致同一个 .tpl 被两个 HtmlWebpackPlugin 实例写，webpack 会报 chunk 冲突。
+// 所以单仓阶段保持单树扫描。
 const entryList = path.resolve(process.cwd(), './app/pages/**/entry.*.js');
 glob.sync(entryList, { windowsPathsNoEscape: true }).forEach(file => {
     const entryName = path.basename(file, '.js');
@@ -26,6 +32,7 @@ glob.sync(entryList, { windowsPathsNoEscape: true }).forEach(file => {
         }),
     );
 })
+
 /**
  * webpack 基础配置
  */
@@ -80,12 +87,51 @@ module.exports = {
     // 配置模块解析的具体行为(定义webpack在打包时,如何找到并解析具体模块的路径)
     resolve: {
         extensions: ['.js', '.vue', '.less', '.css'],
-        alias: {
-            $pages: path.resolve(process.cwd(), './app/pages'),
-            $common: path.resolve(process.cwd(), './app/pages/common'),
-            $widgets: path.resolve(process.cwd(), './app/pages/widgets'),
-            $store: path.resolve(process.cwd(), './app/pages/store'),
-        }
+        alias: (() => {
+            const aliasMap = {};
+            // 5 个业务扩展位的兜底模块：业务仓没提供文件时就加载它（module.exports = {}）
+            const blankModulePath = path.resolve(__dirname, '../libs/blank.js');
+
+            // dashboard 路由扩展配置
+            const businessDashboardRouterConfig = path.resolve(process.cwd(), './app/pages/dashboard/router.js');
+            aliasMap['$businessDashboardRouterConfig'] = fs.existsSync(businessDashboardRouterConfig) ? businessDashboardRouterConfig : blankModulePath;
+
+            // schema-view 动态组件扩展配置
+            const businessComponentConfig = path.resolve(process.cwd(), './app/pages/dashboard/complex-view/schema-view/components/component-config.js');
+            aliasMap['$businessComponentConfig'] = fs.existsSync(businessComponentConfig) ? businessComponentConfig : blankModulePath;
+
+            // schema-form 控件扩展配置
+            const businessFormItemConfig = path.resolve(process.cwd(), './app/pages/widgets/schema-form/form-item-config.js');
+            aliasMap['$businessFormItemConfig'] = fs.existsSync(businessFormItemConfig) ? businessFormItemConfig : blankModulePath;
+
+            // schema-search-bar 控件扩展配置
+            const businessSearchItemConfig = path.resolve(process.cwd(), './app/pages/widgets/schema-search-bar/search-item-config.js');
+            aliasMap['$businessSearchItemConfig'] = fs.existsSync(businessSearchItemConfig) ? businessSearchItemConfig : blankModulePath;
+
+            // header-container 扩展配置（注意 part1 原拼写就是 bussiness，多一个 s，改了就失效）
+            const bussinessHeaderConfig = path.resolve(process.cwd(), './app/pages/widgets/header-container/header-config.js');
+            aliasMap['$bussinessHeaderConfig'] = fs.existsSync(bussinessHeaderConfig) ? bussinessHeaderConfig : blankModulePath;
+
+            return {
+                'vue': require.resolve('vue'),
+                // 说明：part1 还有 4 条 @babel/runtime/* 的 alias，
+                // 本项目已去掉 babel（上面 babel-loader 规则被注释掉），且没装 @babel/runtime，
+                // 加进来只会在 require.resolve 时直接抛错，所以不引入。
+                $elpisPages: path.resolve(process.cwd(), './app/pages'),
+                $elpisCommon: path.resolve(process.cwd(), './app/pages/common'),
+                $elpisCurl: path.resolve(process.cwd(), './app/pages/common/curl.js'),
+                $elpisUtils: path.resolve(process.cwd(), './app/pages/common/utils.js'),
+                $elpisWidgets: path.resolve(process.cwd(), './app/pages/widgets'),
+                $elpisHeaderContainer: path.resolve(process.cwd(), './app/pages/widgets/header-container/header-container.vue'),
+                $elpisSiderContainer: path.resolve(process.cwd(), './app/pages/widgets/sider-container/sider-container.vue'),
+                $elpisSchemaTable: path.resolve(process.cwd(), './app/pages/widgets/schema-table/schema-table.vue'),
+                $elpisSchemaForm: path.resolve(process.cwd(), './app/pages/widgets/schema-form/schema-form.vue'),
+                $elpisSchemaSearchBar: path.resolve(process.cwd(), './app/pages/widgets/schema-search-bar/schema-search-bar.vue'),
+                $elpisStore: path.resolve(process.cwd(), './app/pages/store'),
+                $elpisBoot: path.resolve(process.cwd(), './app/pages/boot.js'),
+                ...aliasMap
+            }
+        })()
     },
     // 配置webpack插件
     plugins: [
@@ -94,8 +140,12 @@ module.exports = {
         // 例如，如果有一条匹配规则 /\.js$/ 的规则，那么他将会应用到.vue文件中的<script>板块中 
         new VueLoaderPlugin(),
         // 把第三方库暴露到 window context 下
+        // ⚠️ axios 必须留：app/pages/common/curl.js 里直接用全局 axios，没有 import
+        //    （part1 原样如此，去掉这行 curl.js 会在运行时报 axios is not defined）
         new webpack.ProvidePlugin({
-            Vue: 'vue'
+            Vue: 'vue',
+            axios: 'axios',
+            _: 'lodash'
         }),
         // 定义全局常量
         new webpack.DefinePlugin({
@@ -129,6 +179,7 @@ module.exports = {
                 },
                 // 遇到的问题，一个文件既是node_nodules又是common应该调整优先级
                 common: { // 公共模块
+                    test: /[\\/](common|widgets)[\\/]/, // 只把 pages/common 与 pages/widgets 归入公共块
                     name: 'common', // 模块名称
                     minChunks: 2, // 被至少两处引用即归为公共模块
                     minSize: 1, // 最小分割文件大小(1 byte)

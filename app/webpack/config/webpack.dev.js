@@ -6,11 +6,12 @@ const webpack = require('webpack');
 const baseConfig = require('./webpack.base.js');
 
 // dev-serveer 配置
+// 端口对齐 part1 的 9002（原为 9092）：Vite 迁移的稳定面要求「9002 出脚本」不变
 const DEV_SERVER_CONFIG = {
     HOST: '127.0.0.1',
-    PORT: 9092,
+    PORT: 9002,
     HMR_PATH: '__webpack_hmr',// 官方规则
-    TIMEOUT: 2000
+    TIMEOUT: 20000
 };
 
 const { HOST, PORT, HMR_PATH, TIMEOUT } = DEV_SERVER_CONFIG;

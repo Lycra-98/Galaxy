@@ -19,7 +19,7 @@ module.exports = (app) => class BaseController {
         ctx.body = {
             success: true,
             data,
-            metadata: {}
+            metadata
         }
     }
 

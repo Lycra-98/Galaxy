@@ -5,32 +5,40 @@ const { sep } = path;
 
 /**
  * router loader
- * @param {object} app koa示例
- * 
- *  解析所有app/router/下所有js文件，加载到KoaRouter下
+ * @param {object} app koa 实例
+ *
+ * 解析所有 app/router/ 下所有 js 文件，加载到 KoaRouter 下
  */
-
 module.exports = (app) => {
-    // 找到路由文件路径
-    const routerPath = path.resolve(app.businessPath, `.${sep}router`);
-
-    // 实例化KoaRouter
+    // 实例化 KoaRouter
     const router = new KoaRouter();
 
-    // 注册所有路由
-    const fileList = glob.sync(path.resolve(routerPath, `.${sep}**${sep}**.js`), { windowsPathsNoEscape: true });
-    fileList.forEach(file => {
-
+    // 找到 elpis 路由文件路径
+    const elpisRouterPath = path.resolve(__dirname, `..${sep}..${sep}app${sep}router`);
+    // 注册所有 elpis 路由
+    const elpisFileList = glob.sync(path.resolve(elpisRouterPath, `.${sep}**${sep}**.js`), { windowsPathsNoEscape: true });
+    elpisFileList.forEach(file => {
         require(path.resolve(file))(app, router);
-    })
+    });
 
-    // 路由兜底(健壮性)
+    // 找到业务路由文件路径
+    const businessRouterPath = path.resolve(app.businessPath, `.${sep}router`);
+    // 注册所有业务路由
+    const businessFileList = glob.sync(path.resolve(businessRouterPath, `.${sep}**${sep}**.js`), { windowsPathsNoEscape: true });
+    businessFileList.forEach(file => {
+        require(path.resolve(file))(app, router);
+    });
+
+    // 路由兜底（健壮性）
+    // 注意：part1 原本写的是 '*'，那是 koa-router v7 的语法；
+    // 本项目用的是 koa-router v12（path-to-regexp v6+），'*' 会抛
+    // "Unexpected MODIFIER at 0"，必须写成 '(.*)'
     router.get('(.*)', async (ctx, next) => {
         ctx.status = 302; // 临时重定向
         ctx.redirect(`${app?.options?.homePage ?? '/'}`);
-    })
+    });
 
-    // 路由注册到app上
-    app.use(router.routes());
-    app.use(router.allowedMethods());
+  // 路由注册到 app 上
+  app.use(router.routes());
+  app.use(router.allowedMethods());
 }

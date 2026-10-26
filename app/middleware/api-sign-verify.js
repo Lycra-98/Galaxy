@@ -14,7 +14,8 @@ module.exports = (app) => {
         const { headers } = ctx.request;
         const { s_sign: sSgin, s_t: st } = headers;
 
-        const signKey = 'gadhzkgchahd13adadhakjdhaaq132';
+        // 必须与前端 app/pages/common/curl.js 里的 signKey 完全一致（当前沿用 part1 的密钥）
+        const signKey = 'klx05hb3n1c9ujp8uhxbs2ikkiowp212';
         const signature = md5(`${signKey}_${st}`);
         app.logger.info(`[${method} ${path} signature: ${signature}]`);
 

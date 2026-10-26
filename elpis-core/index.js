@@ -82,5 +82,8 @@ module.exports = {
         } catch (error) {
             console.error(error);
         }
+
+        // 必须返回 Koa 实例：index.js 的 serverStart() 要把它交回给业务仓
+        return app;
     }
 }

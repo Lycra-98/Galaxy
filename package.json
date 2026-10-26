@@ -4,12 +4,13 @@
   "description": "企业级应用框架",
   "main": "index.js",
   "scripts": {
-    "dev": "set \"_ENV=local\"&& nodemon ./index.js",
-    "beta": "set \"_ENV=beta\"&& nodemon ./index.js",
-    "prod": "set \"_ENV=production\"&& nodemon ./index.js",
-    "build:dev": "node --max_old_space_size=4096 ./app/webpack/dev.js",
-    "build:prod": "node ./app/webpack/prod.js",
-    "lint": "eslint --quiet --ext js,vue ."
+    "dev": "set \"_ENV=local\"&& nodemon ./local-server.js",
+    "beta": "set \"_ENV=beta\"&& nodemon ./local-server.js",
+    "prod": "set \"_ENV=production\"&& nodemon ./local-server.js",
+    "build:dev": "node --max_old_space_size=4096 -e \"require('./index.js').frontendBuild('local')\"",
+    "build:prod": "node -e \"require('./index.js').frontendBuild('production')\"",
+    "lint": "eslint --quiet --ext js,vue .",
+    "test": "set \"_ENV=local\"&& mocha \"test/**/*.js\""
   },
   "repository": {
     "type": "git",
