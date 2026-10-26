@@ -19,20 +19,27 @@ app/vite/
     └── blank.js                5 个业务扩展位的兜底模块（**ESM**，见下）
 ```
 
-## 三个容易踩的点
+## 四个容易踩的点
 
 1. **`libs/blank.js` 必须是 ESM**（`export default {}`）
    引用它的是 `import X from '$businessConfig'`。Vite dev 不做 CJS→ESM 互操作，
    CJS 版会让整个入口 module graph 崩掉、整页白屏。
    注意 `app/webpack/libs/blank.js` 已经随 webpack 删除，这里是唯一一份。
 
-2. **`dev.js` / `prod.js` / `config/*` 用 CJS 是可以的**
+2. **业务页面模板里不能写静态的 `/static/xxx` 资源路径**
+   `<img src="/static/logo.png">` 在 webpack 下不处理（`asset/resource` 只匹配相对路径导入），
+   但 Vite 的 `@vitejs/plugin-vue` 会把模板里的 `src` 当模块去解析 →
+   构建报 `[UNRESOLVED_IMPORT] Could not resolve '/static/logo.png'`。
+   改法：用 `:src="logoUrl"` 绑定（或走 `import` 引入图片）。
+   框架自己的 `header-container.vue` 用的是 `./asserts/logo.png`，两边都能过。
+
+3. **`dev.js` / `prod.js` / `config/*` 用 CJS 是可以的**
    因为走的是 `createServer(inlineConfig)` / `build(inlineConfig)` 直接传对象，
    不经过 Vite 的配置文件加载器（那个才要求 `vite.config.ts` / ESM）。
    决策 D4 要求 `frontendBuild` 保持同步返回 `undefined`，所以两者内部都是
    fire-and-forget 的 async IIFE —— 构建失败调用方感知不到，只会在控制台报错。
 
-3. **`build.terserOptions` 在 Vite 8 位于 `build` 下**
+4. **`build.terserOptions` 在 Vite 8 位于 `build` 下**
    Vite 5 时代是顶层 `terserOptions`。放错层级**不会报错**，会被静默忽略。
 
 ## Vite 8（Rolldown + Oxc）带来的两处实现偏离
@@ -42,7 +49,11 @@ app/vite/
 | 原计划 | 实际做法 | 原因 |
 |--------|----------|------|
 | `esbuild: { drop:['debugger'], pure:['console.log',...] }` 实现 D5 | `build.minify: 'terser'` + `build.terserOptions.compress.pure_funcs` | Vite 8 的 `esbuild` 选项已 `@deprecated`，构建链换成 Rolldown + Oxc；Oxc 压缩没有 pure_funcs 这类「按调用点名剔除」的能力，而 terser 有。`drop_console` 必须保持 `false`，否则 `console.error` 会被一起删掉（正是 D5 要避免的） |
-| `manualChunks` 精确对应 webpack 的 vendor/common 两个 cacheGroup（B.1#18） | 仍用 `manualChunks`，但产物边界与 webpack 不同 | Rolldown 会合并小块：实测 `element-plus + vue + ajv` 被合进 `common`（1.46MB），`vendor` 只剩 34.8kB。总量与 webpack 相当，但缓存粒度变粗。**待优化** |
+| `manualChunks` 精确对应 webpack 的 vendor/common（B.1#18） | **已移除**，交给 Rolldown 默认分包 | 实测在 Rolldown 下写 manualChunks 会把入口自身模块并入共享 chunk，产出 **29 字节的空入口**，并让入口 chunk 的 `viteMetadata.importedCss` 变空 → `.tpl` 丢 CSS 链接 → 生产页面样式全丢。稳定面优先于 chunk 命名。副作用：chunk 名变成按模块名（`curl-*.js`、`_plugin-vue_export-helper-*.js`），可读性变差。若后续要优化缓存粒度，应改用 Rolldown 的 `advancedChunks` |
+
+另：`elpis-tpl-plugin` 的 prod 分支收集 CSS 时**必须沿 `chunk.imports` 递归**，
+不能只看入口 chunk 自己的 `importedCss` —— 否则 vendor/共享 chunk 的 CSS 不会进 `.tpl`，
+表现就是「页面能开但样式不全」。
 
 ## 已知能力回退（决策 D6，必须留痕）
 
