@@ -52,12 +52,20 @@ module.exports = (app) => {
 
 	// 遍历当前文件夹，构造模型数据结构，挂载到 modelList 上
 	const modelPath = path.resolve(process.cwd(), `.${sep}model`);
-	const fileList = glob.sync(path.resolve(modelPath, `.${sep}**${sep}**.js`));
-	fileList.forEach(file => {
+	// windowsPathsNoEscape：glob v8 在 Windows 上默认把 \ 当转义符，
+	// 不传这个选项，用 ${sep} 拼出来的反斜杠 pattern 会匹配到 0 个文件
+	const fileList = glob.sync(path.resolve(modelPath, `.${sep}**${sep}**.js`), { windowsPathsNoEscape: true });
+	fileList.forEach(rawFile => {
+		// glob 返回的可能是 \ 或 /，统一成正斜杠再判定。
+		// 否则下面 indexOf(`${sep}project${sep}`) 在 Windows 上永远不命中
+		// （sep 是 \，而 glob 给的是 /），会导致所有 project 文件都被当成 model，
+		// 结果 /api/project 一直返回 50000 获取项目异常。
+		const file = rawFile.split(sep).join('/');
+
 		if (file.indexOf('index.js') > -1) { return; }
 
 		// 区分配置类型 (model / project)
-		const type = file.indexOf(`${sep}project${sep}`) > -1 ? 'project' : 'model';
+		const type = file.indexOf('/project/') > -1 ? 'project' : 'model';
 
 		if (type === 'project') {
 			const modelKey = file.match(/\/model\/(.*?)\/project/)?.[1];

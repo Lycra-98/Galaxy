@@ -62,11 +62,25 @@ module.exports = {
         console.log(`-- [start] load routerSchema done --`);
 
         // 注册全局中间件
-        try {
-            require(`${app.businessPath}${sep}middleware.js`)(app);
-            console.log(`-- [start] load global middleware done --`)
-        } catch (error) {
-            console.log('[exception] there is no global middleware file')
+        // ① 框架自己的中间件：必须加载（静态资源 / 模板引擎 / bodyParser / 四个校验中间件都在这里）
+        //    用 __dirname 定位，不能依赖 cwd —— 独立业务仓里没有这个文件
+        const elpisMiddlewarePath = path.resolve(__dirname, `..${sep}app${sep}middleware.js`);
+        require(elpisMiddlewarePath)(app);
+        console.log(`-- [start] load global elpis middleware done --`);
+
+        // ② 业务仓的中间件：可选，业务可以再追加自己的中间件
+        //    守卫：如果业务仓就是框架仓本身（cwd == 框架根），两者是同一个文件，
+        //          再挂一遍会出现 bodyParser/nunjucks 重复挂载，所以跳过
+        const businessMiddlewarePath = path.resolve(app.businessPath, `middleware.js`);
+        if (businessMiddlewarePath === elpisMiddlewarePath) {
+            console.log('-- [start] business middleware === elpis middleware, skipped --');
+        } else {
+            try {
+                require(businessMiddlewarePath)(app);
+                console.log(`-- [start] load global business middleware done --`);
+            } catch (error) {
+                console.log('[exception] there is no global business middleware file.');
+            }
         }
 
         // 注册路由

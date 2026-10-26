@@ -29,7 +29,10 @@ const webapackConfig = merge(baseConfig, {
     output: {
         filename: 'js/[name]_[chunkhash:8].bundle.js',
         path: path.join(process.cwd(), './app/public/dist/prod'),
-        publicPath: '/dist/prod',
+        // ⚠️ 结尾斜杠不能少：webpack 运行时用 publicPath + chunkFilename 做字符串拼接，
+        // 少一个斜杠会拼成 /dist/prodjs/xxx → 异步 chunk 404 → 被路由兜底成 HTML
+        // → 浏览器报 ChunkLoadError 与 Unexpected token '<'
+        publicPath: '/dist/prod/',
         crossOriginLoading: 'anonymous',
     },
     module: {

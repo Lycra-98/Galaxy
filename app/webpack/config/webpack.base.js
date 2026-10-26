@@ -8,15 +8,38 @@ const HtmlWebpackPlugin = require('html-webpack-plugin');
 // 动态构造 pageEntries 和 htmlWebpackPluginList
 const pageEntries = {};
 const htmlWebpackPluginList = [];
-// 获取app/pages目录下所有入口文件(entry.xx.js)
-// 注意：这里只扫「业务仓」一棵树（cwd）。
-// 框架作为 npm 包被业务仓引用时，还需要再扫一棵 <框架>/app/pages 的树；
-// 但本项目里框架和业务是同一个仓（cwd == 框架根），两棵树会指向同一批文件，
-// 导致同一个 .tpl 被两个 HtmlWebpackPlugin 实例写，webpack 会报 chunk 冲突。
-// 所以单仓阶段保持单树扫描。
-const entryList = path.resolve(process.cwd(), './app/pages/**/entry.*.js');
-glob.sync(entryList, { windowsPathsNoEscape: true }).forEach(file => {
-    const entryName = path.basename(file, '.js');
+
+// 扫两棵入口树：框架自己的 pages + 业务仓的 pages
+//   框架树：path.resolve(__dirname, '../../pages/**/entry.*.js')
+//   业务树：path.resolve(process.cwd(), './app/pages/**/entry.*.js')
+//
+// 用 Map 按「入口名」去重，保证两点：
+//   ① 同名入口 → 业务覆盖框架（与 part1 的 Object.assign 语义一致）
+//   ② 每个入口名只生成一个 HtmlWebpackPlugin
+//      —— 否则两棵树指向同一目录时，同一个 .tpl 会被两个插件实例写，
+//         webpack 会报 "Conflict: Multiple chunks emit assets to the same filename"
+const entryMap = new Map();
+
+// 框架自己的入口
+const elpisEntryList = path.resolve(__dirname, '../../pages/**/entry.*.js');
+glob.sync(elpisEntryList, { windowsPathsNoEscape: true }).forEach(file => {
+    entryMap.set(path.basename(file, '.js'), file);
+});
+
+// 业务仓的入口（同名覆盖框架）
+const businessEntryList = path.resolve(process.cwd(), './app/pages/**/entry.*.js');
+glob.sync(businessEntryList, { windowsPathsNoEscape: true }).forEach(file => {
+    entryMap.set(path.basename(file, '.js'), file);
+});
+
+// 模板来源：业务仓有就用业务仓的（可覆盖），否则用框架自带的
+// 注意这里不能用 process.cwd()：框架被独立业务仓引用时，
+// cwd 是业务仓，那里不一定有 app/view/entry.tpl
+const businessEntryTpl = path.resolve(process.cwd(), './app/view/entry.tpl');
+const elpisEntryTpl = path.resolve(__dirname, '../../view/entry.tpl');
+const entryTplPath = fs.existsSync(businessEntryTpl) ? businessEntryTpl : elpisEntryTpl;
+
+entryMap.forEach((file, entryName) => {
     // 构造entry
     pageEntries[entryName] = file;
     // 构造最终渲染的页面文件
@@ -26,12 +49,12 @@ glob.sync(entryList, { windowsPathsNoEscape: true }).forEach(file => {
             // 产物（最终模板）输出路径
             filename: path.resolve(process.cwd(), './app/public/dist/', `${entryName}.tpl`),
             // 指定要使用的模版文件
-            template: path.resolve(process.cwd(), './app/view/entry.tpl'),
+            template: entryTplPath,
             // 要注入的代码块
             chunks: [entryName]
         }),
     );
-})
+});
 
 /**
  * webpack 基础配置
@@ -112,23 +135,27 @@ module.exports = {
             const bussinessHeaderConfig = path.resolve(process.cwd(), './app/pages/widgets/header-container/header-config.js');
             aliasMap['$bussinessHeaderConfig'] = fs.existsSync(bussinessHeaderConfig) ? bussinessHeaderConfig : blankModulePath;
 
+            // 框架自己的资源必须用 __dirname 定位，不能用 process.cwd()：
+            // 框架被独立业务仓引用时，cwd 是业务仓，那里没有 app/pages
+            const elpisPages = path.resolve(__dirname, '../../pages');
+
             return {
                 'vue': require.resolve('vue'),
                 // 说明：part1 还有 4 条 @babel/runtime/* 的 alias，
                 // 本项目已去掉 babel（上面 babel-loader 规则被注释掉），且没装 @babel/runtime，
                 // 加进来只会在 require.resolve 时直接抛错，所以不引入。
-                $elpisPages: path.resolve(process.cwd(), './app/pages'),
-                $elpisCommon: path.resolve(process.cwd(), './app/pages/common'),
-                $elpisCurl: path.resolve(process.cwd(), './app/pages/common/curl.js'),
-                $elpisUtils: path.resolve(process.cwd(), './app/pages/common/utils.js'),
-                $elpisWidgets: path.resolve(process.cwd(), './app/pages/widgets'),
-                $elpisHeaderContainer: path.resolve(process.cwd(), './app/pages/widgets/header-container/header-container.vue'),
-                $elpisSiderContainer: path.resolve(process.cwd(), './app/pages/widgets/sider-container/sider-container.vue'),
-                $elpisSchemaTable: path.resolve(process.cwd(), './app/pages/widgets/schema-table/schema-table.vue'),
-                $elpisSchemaForm: path.resolve(process.cwd(), './app/pages/widgets/schema-form/schema-form.vue'),
-                $elpisSchemaSearchBar: path.resolve(process.cwd(), './app/pages/widgets/schema-search-bar/schema-search-bar.vue'),
-                $elpisStore: path.resolve(process.cwd(), './app/pages/store'),
-                $elpisBoot: path.resolve(process.cwd(), './app/pages/boot.js'),
+                $elpisPages: elpisPages,
+                $elpisCommon: path.resolve(elpisPages, 'common'),
+                $elpisCurl: path.resolve(elpisPages, 'common/curl.js'),
+                $elpisUtils: path.resolve(elpisPages, 'common/utils.js'),
+                $elpisWidgets: path.resolve(elpisPages, 'widgets'),
+                $elpisHeaderContainer: path.resolve(elpisPages, 'widgets/header-container/header-container.vue'),
+                $elpisSiderContainer: path.resolve(elpisPages, 'widgets/sider-container/sider-container.vue'),
+                $elpisSchemaTable: path.resolve(elpisPages, 'widgets/schema-table/schema-table.vue'),
+                $elpisSchemaForm: path.resolve(elpisPages, 'widgets/schema-form/schema-form.vue'),
+                $elpisSchemaSearchBar: path.resolve(elpisPages, 'widgets/schema-search-bar/schema-search-bar.vue'),
+                $elpisStore: path.resolve(elpisPages, 'store'),
+                $elpisBoot: path.resolve(elpisPages, 'boot.js'),
                 ...aliasMap
             }
         })()
@@ -142,9 +169,15 @@ module.exports = {
         // 把第三方库暴露到 window context 下
         // ⚠️ axios 必须留：app/pages/common/curl.js 里直接用全局 axios，没有 import
         //    （part1 原样如此，去掉这行 curl.js 会在运行时报 axios is not defined）
+        //
+        // ⚠️ 必须写成 ['axios', 'default']：
+        //    axios 1.x 有 "module" 字段指向 ESM 产物，webpack 会优先解析到它，
+        //    直接写 'axios' 注入的是模块命名空间对象（不是那个函数），
+        //    导致 curl.js 里 axios.request 报 "is not a function"。
+        //    part1 当年用 axios 0.19（纯 CJS）所以没这个问题。
         new webpack.ProvidePlugin({
             Vue: 'vue',
-            axios: 'axios',
+            axios: ['axios', 'default'],
             _: 'lodash'
         }),
         // 定义全局常量
