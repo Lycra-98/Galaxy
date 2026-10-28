@@ -22,9 +22,44 @@ const route = useRoute();
 const menuStore = useMenuStore();
 const projectStore = useProjectStore();
 
-onMounted(() => {
-	getProjectList();
-	getProjectConfig();
+/**
+ * 解析要展示的项目标识。
+ *
+ * 来源优先级：路由 query → 模板注入的 window.projKey。
+ * 为什么不只读 route.query：
+ *   直接访问 /view/dashboard（不带 ?proj_key=）时 query 为空，
+ *   而 /api/project 的 proj_key 是**必填**（1.0 的 router-schema 就是 required），
+ *   贸然请求会拿到 442 并在控制台留一条 error。
+ *
+ * 所以先判空，再由 onMounted 决定「补一次带 proj_key 的跳转」还是「不发请求」。
+ */
+function resolveProjKey() {
+	return route.query.proj_key || window.projKey || '';
+}
+
+onMounted(async () => {
+	await getProjectList();
+
+	let projKey = resolveProjKey();
+
+	// 没有 proj_key：回退到列表第一个项目。
+	// 注意这里**不能**「只 router.replace 然后 return」——
+	// 同一条路由上 replace 不会重新挂载组件，onMounted 不会再跑，
+	// 结果就是地址栏有了 proj_key、页面却还是空的。
+	// 所以用解析出来的 key 直接加载，replace 只是为了把地址栏补成一致。
+	if (!projKey) {
+		projKey = projectStore.projectList?.[0]?.key || '';
+		if (!projKey) {
+			// 连项目都没有（后端无数据）：不发请求，避免无意义的 442
+			return;
+		}
+		router.replace({
+			path: route.path,
+			query: { ...route.query, proj_key: projKey }
+		});
+	}
+
+	await getProjectConfig(projKey);
 });
 
 const projName = ref('');
@@ -35,7 +70,7 @@ async function getProjectList() {
 		method: 'get',
 		url: '/api/project/list',
 		query: {
-			proj_key: route.query.proj_key,
+			proj_key: resolveProjKey(),
 		}
 	});
 
@@ -47,12 +82,18 @@ async function getProjectList() {
 }
 
 // 请求 /api/project 接口，并缓存到 menu-store 中
-async function getProjectConfig() {
+// projKey 由调用方传入（onMounted 可能用的是「列表第一个项目」这种回退值，
+// 而不是 route.query 里的原值），传参比再读一次路由更可靠。
+async function getProjectConfig(projKey = resolveProjKey()) {
+	if (!projKey) {
+		return;
+	}
+
 	const res = await $curl({
 		method: 'get',
 		url: '/api/project',
 		query: {
-			proj_key: route.query.proj_key,
+			proj_key: projKey,
 		}
 	});
 
@@ -85,7 +126,7 @@ const onMenuSelect = function(menuItem) {
 		path: `/view/dashboard${pathMap[moduleType]}`,
 		query: {
 			key,
-			proj_key: route.query.proj_key
+			proj_key: resolveProjKey()
 		}
 	})
 }

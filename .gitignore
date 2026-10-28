@@ -6,5 +6,6 @@ app/public/dist
 # 本地的迁移 Prompt（含执行记录与验证结果），不入库
 /docs/elpis-1.0-webpack升vite-Prompt.md
 
-# DSH 项目级技能：可由 `specify integration install dsh` 再生成（10 个文件 / 约 135 KB）
-.dsh/skills/
+# TypeScript 编译产物（npm run build = nest build）
+/dist
+*.tsbuildinfo
