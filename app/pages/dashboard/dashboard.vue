@@ -64,14 +64,25 @@ onMounted(async () => {
 
 const projName = ref('');
 
-// 请求 /api/project/list 接口，并缓存到 project-store 中
+/**
+ * 请求 /api/project/list，缓存到 project-store，供右上角的项目切换下拉使用。
+ *
+ * ⚠️ 这里**不能**传 proj_key。
+ *
+ * 原因在 service 的语义上（1.0 就是这样，getList 逐条照搬）：
+ *   getList({ projKey }) 对每个模型做「该模型下没有这个 key 就整个跳过」，
+ *   所以 `?proj_key=demo` 只会回 demo 那一个项目。
+ * 而 header-view 只在 `projectList.length > 1` 时才渲染下拉菜单 ——
+ * 结果就是：一旦带着 proj_key 进入页面，列表只剩当前项目，切换器自己消失，
+ * 到了 Agent 实验室就再也切不回商品中心（反之亦然）。
+ *
+ * 列表接口的职责是"列出所有可切换的项目"，与"当前是哪个项目"无关；
+ * 当前项目的配置由下面的 getProjectConfig(projKey) 单独取。
+ */
 async function getProjectList() {
 	const res = await $curl({
 		method: 'get',
-		url: '/api/project/list',
-		query: {
-			proj_key: resolveProjKey(),
-		}
+		url: '/api/project/list'
 	});
 
 	if (!res || !res.success || !res.data) {

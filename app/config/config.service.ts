@@ -120,13 +120,30 @@ export class ConfigService {
     );
     const envOverlay = this.loadModuleFile(envFile);
 
-    // ④ options 最后覆盖。name / homePage 若传了就以传入值为准。
-    return {
-      ...frameworkDefault,
-      ...businessDefault,
-      ...envOverlay,
-      ...(this.options as Record<string, unknown>),
-    };
+    /**
+     * ④ 逐层**深合并**，options 最后覆盖。
+     *
+     * 为什么必须是深合并而不是展开运算符：
+     *   浅合并 `{ ...a, ...b }` 在嵌套对象上是**整段替换**。
+     *   典型翻车场景：业务 default 里写了
+     *     ai.llm.models.qwen = { provider, baseURL, model, apiKey }
+     *   本地 local 只想覆盖 apiKey：
+     *     ai.llm.models.qwen = { apiKey: '真key' }
+     *   浅合并的结果是 qwen 变成只剩 { apiKey } —— provider / baseURL / model 全丢，
+     *   而且 models 下其它没被提到的模型也被整段覆盖掉。
+     *   深合并保证「只改点到的那个叶子，其余路径原样保留」。
+     *
+     * 合并顺序与 1.0 一致：框架 default → 业务 default → 环境文件 → 启动参数。
+     * 数组按「整体替换」处理（配置里的数组是一份完整清单，不该按下标拼接）。
+     */
+    let merged: Record<string, unknown> = {};
+
+    merged = deepMerge(merged, frameworkDefault);
+    merged = deepMerge(merged, businessDefault);
+    merged = deepMerge(merged, envOverlay);
+    merged = deepMerge(merged, this.options as Record<string, unknown>);
+
+    return merged;
   }
 
   /**
@@ -167,4 +184,48 @@ export class ConfigService {
       return {};
     }
   }
+}
+
+/** 是否为「纯对象」——只有纯对象才继续递归，数组和 Date 等按值整体覆盖。 */
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  if (Array.isArray(value)) {
+    return false;
+  }
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+/**
+ * 深合并：把 overlay 合进 base，返回新对象（不改动入参）。
+ *
+ * 规则：
+ *   · 两边都是纯对象 → 递归逐键合并；
+ *   · 其余情况（字符串/数字/数组/null…）→ overlay 整体替换 base；
+ *   · overlay 里的 undefined 视为「没写」，跳过，不用它覆盖已有值。
+ *
+ * 深度不限：ai.llm.models.<名字>.apiKey 这种四层路径也能正确只改叶子。
+ */
+function deepMerge<T extends Record<string, unknown>>(base: T, overlay: unknown): T {
+  if (!isPlainObject(overlay)) {
+    return (overlay === undefined ? base : (overlay as T));
+  }
+
+  const result: Record<string, unknown> = { ...base };
+
+  for (const [key, value] of Object.entries(overlay)) {
+    if (value === undefined) {
+      continue;
+    }
+
+    const current = result[key];
+    result[key] =
+      isPlainObject(current) && isPlainObject(value)
+        ? deepMerge(current, value)
+        : value;
+  }
+
+  return result as T;
 }

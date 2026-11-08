@@ -44,5 +44,17 @@ module.exports = {
     serverStart(options = {}) {
         const { bootstrap } = require('./dist/main');
         return bootstrap(options);
+    },
+
+    /**
+     * 评测断言库（T11）。
+     *
+     * demo 的跑批脚本：`const { assertions } = require('elpis');`
+     * 用 getter 懒加载，理由与 serverStart 相同：
+     *   index.js 也会被 frontendBuild 单独 require，而干净检出里没有 dist/，
+     *   顶部 require 会把「前端构建」拖去依赖服务端编译产物。
+     */
+    get assertions() {
+        return require('./dist/ai/eval/assertions');
     }
 };

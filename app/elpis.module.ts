@@ -6,6 +6,7 @@ import { createRequire } from 'module';
 import { ExtendModule } from './extend/extend.module';
 import { ProjectModule } from './modules/project/project.module';
 import { ViewModule } from './modules/view/view.module';
+import { AiModule } from './ai/ai.module';
 import { FallbackModule } from './common/fallback/fallback.module';
 import { applyStaticAssets } from './common/middleware/static.middleware';
 
@@ -168,6 +169,8 @@ function buildImports(): Type<unknown>[] {
     ExtendModule,
     ProjectModule,
     ViewModule,
+    // Agent Runtime（Part3）：框架自带的 AI 分层，静态导入，不参与业务扫描
+    AiModule,
     ...scanBusinessModules(),
     // ⚠️ 保持最后：它挂 `@Get('{*path}')` 匹配一切，
     // 排到业务模块前面会把 /api/proj/* 抢走 → 302 跳首页而不是 446/数据

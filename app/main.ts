@@ -10,6 +10,8 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { ApiSignGuard } from './common/guards/api-sign.guard';
 import { ProjKeyInterceptor } from './common/interceptors/proj-key.interceptor';
 import { formatAjvLikeMessage } from './common/pipes/format-validation-errors';
+import { LoggerProvider } from './extend/logger.provider';
+import { NestLoggerAdapter } from './common/log/nest-logger.adapter';
 
 /**
  * 全局校验管道 —— 对照 Koa 1.0 的 `app/middleware/api-params-verify.js`。
@@ -120,7 +122,36 @@ function createElpisValidationPipe(): ValidationPipe {
  * 其中 static 必须紧跟 create()，理由见下面注释。
  */
 export async function createElpisApp(options: BootstrapOptions = {}) {
-  const app = await NestFactory.create(AppModule.register(options));
+  const app = await NestFactory.create(AppModule.register(options), {
+    /**
+     * 关键：先把日志缓存起来，等下面 useLogger 接上适配器再统一 flush。
+     *
+     * 不缓存会怎样：各模块的 onModuleInit（技能/工具/Agent/MCP 的启动横幅）
+     * 都在 create() 期间就跑完了，那时适配器还没装上 —— 横幅会落到 Nest 默认的
+     * ConsoleLogger（不落盘、带 [Nest] 前缀），等于白接。
+     */
+    bufferLogs: true,
+  });
+
+  /**
+   * 把 Nest 的 Logger 接到框架的日志通道（local → console，非 local → log4js + 落盘）。
+   *
+   * 不接会怎样：Nest Logger 走它自带的 ConsoleLogger —— 有 [Nest] 前缀、
+   * 有 PID、**不落盘**，生产环境重启后「启动时注册了哪些工具/技能/Agent」
+   * 这段信息就没了；而 log4js 那条通道只有 ViewController 在用。
+   *
+   * 为什么需要 NestLoggerAdapter：useLogger 要求实现 log/error/warn/debug/verbose，
+   * 而 log4js 只有 trace/debug/info/warn/error/fatal，缺 log 与 verbose。
+   * 适配器负责映射，详见 common/log/nest-logger.adapter.ts。
+   *
+   * 位置：必须早于 listen()，也要早于各模块 onModuleInit 的日志
+   * （NestFactory.create 会先初始化模块，所以这段放在 create 之后、
+   *  但 create 本身期间的日志仍走默认通道 —— 那几条是框架启动横幅，可接受）。
+   */
+  app.useLogger(new NestLoggerAdapter(app.get(LoggerProvider).getInstance()));
+
+  // 把 create() 期间缓存的启动日志一次性吐到上面这个通道里
+  app.flushLogs();
 
   /**
    * 静态资源 —— 必须在 create() 之后**立刻**挂，排在 Nest 路由层之前。
