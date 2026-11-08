@@ -8,6 +8,7 @@ import { ToolModule } from './tool/tool.module';
 import { McpModule } from './mcp/mcp.module';
 import { AgentModule } from './agent/agent.module';
 import { RuntimeModule } from './runtime/runtime.module';
+import { LcLgRuntimeModule } from './lc-lg-runtime/lc-lg-runtime.module';
 import { RagModule } from './rag/rag.module';
 import { MemoryModule } from './memory/memory.module';
 import { GuardrailModule } from './guardrail/guardrail.module';
@@ -32,6 +33,7 @@ import { EvalModule } from './eval/eval.module';
     McpModule,
     AgentModule,
     RuntimeModule,
+    LcLgRuntimeModule,
     RagModule,
     MemoryModule,
     GuardrailModule,

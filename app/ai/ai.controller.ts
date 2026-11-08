@@ -15,7 +15,7 @@ import { SkillScannerService } from './skill/skill-scanner.service';
 import type { SkillContext } from './skill/skill.interface';
 import { ToolRegistryService } from './tool/tool-registry.service';
 import { AgentScannerService } from './agent/agent-scanner.service';
-import { OrchestratorService } from './runtime/orchestrator.service';
+import { LangGraphOrchestratorService } from './lc-lg-runtime/langgraph/langgraph-orchestrator.service';
 import { TraceService } from './trace/trace.service';
 import { RetrieverService } from './rag/retriever.service';
 import { resolveRagFixturesPath } from './rag/internal/load-rag-config';
@@ -86,7 +86,7 @@ export class AiController extends BaseController {
     private readonly skillScanner: SkillScannerService,
     private readonly toolRegistry: ToolRegistryService,
     private readonly agentScanner: AgentScannerService,
-    private readonly orchestrator: OrchestratorService,
+    private readonly orchestrator: LangGraphOrchestratorService,
     private readonly traceService: TraceService,
     private readonly retriever: RetrieverService,
     private readonly configService: ConfigService,
@@ -120,6 +120,21 @@ export class AiController extends BaseController {
     const agents = this.agentScanner.listForDisplay();
 
     return this.success({ total: agents.length, agents });
+  }
+
+  /**
+   * 编排图结构。
+   *
+   * 只回 nodes / edges，不回任何运行期状态：
+   *   nodes  plan / execute / observe
+   *   edges  START→plan、plan→execute|END、execute→observe、observe→plan|END
+   *
+   * 这是「教学可见性」的一部分：学生能在 Trace 里看到 step.node，
+   * 也能先看一眼图长什么样，两者对得上。
+   */
+  @Get('agent/graph')
+  agentGraph() {
+    return this.success(this.orchestrator.graphSpec());
   }
 
   /**
@@ -341,7 +356,7 @@ export class AiController extends BaseController {
     };
 
     try {
-      await this.orchestrator.run(agent, input, { onEvent, threadId });
+      await this.orchestrator.runStream(agent, input, { onEvent, threadId });
     } catch (error) {
       // 头已发出，错误只能当成事件送出去
       res.write(
