@@ -1,4 +1,4 @@
-import type { RunRecord } from '../runtime/runtime.types';
+import type { RunRecord } from '../contracts';
 
 /**
  * 存储契约 —— 框架保持无状态的关键。

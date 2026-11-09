@@ -3,7 +3,7 @@ import { randomUUID } from 'crypto';
 import { ConfigService } from '../../config/config.service';
 import { THREAD_ID_PATTERN } from '../store/store.interface';
 import type { MemoryEntry, ThreadCheckpoint } from '../store/store.interface';
-import type { LlmMessage } from '../llm/llm.interface';
+import type { LlmMessage } from '../contracts';
 import { resolveMemoryMaxTurns } from './internal/load-memory-config';
 
 /**

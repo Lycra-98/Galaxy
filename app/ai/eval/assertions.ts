@@ -11,7 +11,7 @@
  *   · 只有明确要校验措辞时才用 outputContainsAny。
  *   这样换模型、换 prompt 不会让一批用例集体误报。
  */
-import type { RunResult, Step } from '../runtime/runtime.types';
+import type { RunResult, Step } from '../contracts';
 
 /** 一条用例的期望。字段都可选；写了哪条就断哪条。 */
 export interface AssertSpec {

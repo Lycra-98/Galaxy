@@ -1,6 +1,6 @@
 import { ConfigService } from '../../../config/config.service';
-import type { LlmProvider } from '../llm.interface';
-import { OpenAiCompatibleProvider } from '../providers/openai-compatible';
+import { ChatOpenAI } from '@langchain/openai';
+import type { LlmProvider } from '../../contracts';
 
 /**
  * ai.llm 配置的形状 —— 与 demo 的 config.default.js 一一对应。
@@ -8,6 +8,7 @@ import { OpenAiCompatibleProvider } from '../providers/openai-compatible';
  * 结构固定为 { default, models }：
  *   default  选哪个模型
  *   models   每个模型一份完整配置，apiKey 就在各自的 model 里
+ * 这个形状是合同的一部分，换厂商只改 default 一行。
  */
 export interface LlmModelConfig {
   /** 走哪种协议；框架内置只认 'openai-compatible'。 */
@@ -33,21 +34,30 @@ export interface LlmConfig {
 const PLACEHOLDER_KEYS = new Set(['xxxx', 'sk-your-key-here']);
 
 /**
- * 从合并后的配置里解析出一个可用的 provider。
+ * 解析结果是一个判别联合：
+ *   langchain  走 @langchain/openai 的 ChatOpenAI（生产路径）
+ *   custom     走业务 use: 给的 LlmProvider（mock / local / 自研）
  *
- * 取值路径完全直给：`ConfigService.get('ai').llm.models[名字].apiKey`，
+ * 调用方必须先看 kind 再决定怎么发请求 —— 两条路径的工具协议不同，
+ * 不能用一个 if 混着写。
+ */
+export type ResolvedLlm =
+  | { kind: 'langchain'; model: ChatOpenAI }
+  | { kind: 'custom'; provider: LlmProvider };
+
+/**
+ * 从合并后的配置里解析出一个可用的模型通道。
+ *
+ * 取值路径完全直给：`ConfigService.get('ai').llm.models[名字]`，
  * 不设任何间接引用（没有 keys 表、没有 apiKeyRef）。
- *
- * 任何一项缺失都在这里**直接抛错**，而不是带着空配置去发请求 ——
- * 静默发请求的后果是「看起来通了，其实是服务端 401」，排错成本更高。
  *
  * @param configService 已合并四层配置的 ConfigService
  * @param modelName 指定模型；不传则用配置里的 default
  */
-export function resolveLlmProvider(
+export function resolveLlm(
   configService: ConfigService,
   modelName?: string,
-): LlmProvider {
+): ResolvedLlm {
   const ai = configService.get<{ llm?: LlmConfig }>('ai');
   const llm = ai?.llm;
 
@@ -75,19 +85,19 @@ export function resolveLlmProvider(
   /**
    * ── 分支一：业务自写 provider（use:）──
    *
-   * 业务仓在配置里直接给出自己的实现：
-   *   mock: { use: MockProvider }
    * 这种形态不需要 apiKey / baseURL —— 怎么连、连不连，都是业务实现自己的事。
    * 框架只负责「实例化并交回」，不窥探内部。
-   *
-   * 与 provider:'openai-compatible' 的分工：
-   *   use:                     业务自写实现，全部走这里
-   *   provider:'openai-...'    框架内置那一份协议适配，只留给它
    */
   if (model.use !== undefined && model.use !== null) {
-    return instantiateProvided(model.use, name);
+    return { kind: 'custom', provider: instantiateProvided(model.use, name) };
   }
 
+  /**
+   * ── 分支二：框架内置的 OpenAI 兼容通道 ──
+   *
+   * 密钥缺失 / 仍是占位值只在这一条路径上抛错：
+   * use: 分支本来就不需要密钥，不能因为「没配 apiKey」把 mock 也拦掉。
+   */
   const apiKey = model.apiKey;
   if (!apiKey || PLACEHOLDER_KEYS.has(apiKey)) {
     const hint =
@@ -95,35 +105,41 @@ export function resolveLlmProvider(
     throw new Error(`模型 "${name}" 的 apiKey 未配置或仍是占位值。${hint}`);
   }
 
-  const provider = model.provider;
-  if (provider === 'openai-compatible') {
-    const { baseURL, model: modelId, headers } = model;
-
-    if (!baseURL) {
-      throw new Error(`模型 "${name}" 缺少 baseURL`);
-    }
-    if (!modelId) {
-      throw new Error(`模型 "${name}" 缺少 model（具体模型名）`);
-    }
-
-    return new OpenAiCompatibleProvider({
-      baseURL,
-      model: modelId,
-      apiKey,
-      headers,
-    });
+  if (model.provider !== 'openai-compatible') {
+    throw new Error(
+      `不支持的 provider "${String(model.provider)}"（模型 "${name}"）。` +
+        '内置只支持 openai-compatible；业务自写实现请用 use: 指定',
+    );
   }
 
-  throw new Error(
-    `不支持的 provider "${String(provider)}"（模型 "${name}"）。` +
-      '内置只支持 openai-compatible；业务自写实现请用 use: 指定',
-  );
+  const { baseURL, model: modelId, headers } = model;
+
+  if (!baseURL) {
+    throw new Error(`模型 "${name}" 缺少 baseURL`);
+  }
+  if (!modelId) {
+    throw new Error(`模型 "${name}" 缺少 model（具体模型名）`);
+  }
+
+  return {
+    kind: 'langchain',
+    model: new ChatOpenAI({
+      apiKey,
+      model: modelId,
+      temperature: 0,
+      configuration: {
+        // 去尾斜杠：有的兼容服务对 //chat/completions 会 404
+        baseURL: baseURL.replace(/\/+$/, ''),
+        ...(headers ? { defaultHeaders: headers } : {}),
+      },
+    }),
+  };
 }
 
 /**
  * 把配置里的 `use:` 变成可用的 provider。
  *
- * 接受三种写法，按宽松到严格：
+ * 接受三种写法：
  *   ① 类（构造函数）        → new 出来
  *   ② 已有实例（带 chat）   → 直接用
  *   ③ 工厂函数（返回实例）  → 调用一次
@@ -138,12 +154,10 @@ function instantiateProvided(target: unknown, modelName: string): LlmProvider {
   if (typeof target === 'function') {
     const Factory = target as new () => unknown;
 
-    // 先按类实例化；不需要 new 的工厂函数也兼容（试试无参调用）
     let produced: unknown;
     try {
       produced = new Factory();
     } catch {
-      // 直接断言会报 TS2352（两种函数签名不重叠），先过一道 unknown
       produced = (Factory as unknown as () => unknown)();
     }
 

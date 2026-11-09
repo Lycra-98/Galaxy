@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { TRACE_STORE } from '../store/store.interface';
 import type { TraceStore } from '../store/store.interface';
-import type { RunRecord, Step, StepType } from '../runtime/runtime.types';
+import type { RunRecord, Step, StepType } from '../contracts';
 
 /**
  * TraceService —— 记录一次运行发生了什么。

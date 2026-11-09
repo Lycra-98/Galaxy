@@ -1,48 +1,22 @@
 import { Module } from '@nestjs/common';
-import type { OnModuleInit } from '@nestjs/common';
-import { ConfigService } from '../../config/config.service';
+import { SkillModule } from '../skill/skill.module';
 import { RagModule } from '../rag/rag.module';
-import { RetrieverService } from '../rag/retriever.service';
-import { resolveRagOptions } from '../rag/internal/load-rag-config';
-import { createRetrieveTool } from './builtin/retrieve.tool';
+import { ExecutorService } from './executor.service';
 import { ToolRegistryService } from './tool-registry.service';
 
 /**
- * ToolModule —— 工具注册表 + 内置工具的登记处。
+ * ToolModule —— 工具注册表 + 执行器。
  *
- * 两类内置工具，登记方式不同：
- *   service-invoke  由 ToolRegistryService.onModuleInit 按 builtinTools 数组装配
- *                   （它只依赖 ModuleRef，不需要业务能力）
- *   retrieve        在本模块的 onModuleInit 里登记
- *                   （它依赖 RetrieverService 与 ai.rag 配置，只能在这里拿）
+ * 内置工具（现在只有 retrieve）由 ToolRegistryService.onModuleInit 读取
+ * builtinTools 数组后登记；retrieve 需要的 RetrieverService 来自 imports 的
+ * RagModule，配置从全局 ConfigService 取。
  *
- * 顺序是安全的：Nest 先跑 providers 的 onModuleInit（注册表先建好、
- * service-invoke 已登记），再跑模块自身的 onModuleInit（补登记 retrieve）。
- *
- * 本模块仍然不认识「retrieve 怎么检索」—— 它只把 rag 解析出的名字与文案
- * 连同 RetrieverService 一起交给工具工厂。
+ * ExecutorService 属于 tool 层（只依赖注册表与技能扫描器），在这里注册并导出；
+ * RuntimeModule 通过 imports: [ToolModule] 拿到同一份实例。
  */
 @Module({
-  imports: [RagModule],
-  providers: [ToolRegistryService],
-  exports: [ToolRegistryService],
+  imports: [SkillModule, RagModule],
+  providers: [ToolRegistryService, ExecutorService],
+  exports: [ToolRegistryService, ExecutorService],
 })
-export class ToolModule implements OnModuleInit {
-  constructor(
-    private readonly registry: ToolRegistryService,
-    private readonly retriever: RetrieverService,
-    private readonly configService: ConfigService,
-  ) {}
-
-  onModuleInit(): void {
-    const options = resolveRagOptions(this.configService);
-
-    this.registry.register(
-      createRetrieveTool({
-        retriever: this.retriever,
-        name: options.tool.name,
-        description: options.tool.description,
-      }),
-    );
-  }
-}
+export class ToolModule {}

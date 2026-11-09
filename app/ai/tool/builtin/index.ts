@@ -1,16 +1,36 @@
+import { ConfigService } from '../../../config/config.service';
+import { RetrieverService } from '../../rag/retriever.service';
+import { resolveRagOptions } from '../../rag/internal/load-rag-config';
 import type { BuiltinToolFactory } from '../tool.interface';
-import serviceInvokeTool from './service-invoke.tool';
+import { createRetrieveTool } from './retrieve.tool';
 
 /**
  * 内置工具清单。
  *
- * 加一把内置工具的步骤（就两步）：
- *   ① 在 builtin/ 下新建 `*.tool.ts`，**默认导出** BuiltinToolFactory；
- *      声明（name / description / inputSchema / source）与 execute 写在同一个文件里。
- *   ② 在下面数组里加一行。
+ * 目前只剩 retrieve 一把：它需要 RetrieverService 与 ai.rag 的文案，
+ * 由 ToolRegistryService 在 onModuleInit 时把 moduleRef 交给工厂，
+ * 工厂再从容器里取这两个依赖（ToolModule 已 imports RagModule）。
  *
- * 为什么用数组而不是自动扫描 builtin/ 目录：
- *   内置工具是框架自有代码，数量少、必须可控 —— 显式列出来，
- *   谁引进了什么一目了然。业务侧才有「扫描注册」的需要（skills / agents）。
+ * 新增「不依赖业务能力」的内置工具时，仍按原约定在这里加一行。
  */
-export const builtinTools: BuiltinToolFactory[] = [serviceInvokeTool];
+export const builtinTools: BuiltinToolFactory[] = [
+  ({ moduleRef }) => {
+    const retriever = moduleRef.get(RetrieverService, { strict: false });
+    const configService = moduleRef.get(ConfigService, { strict: false });
+
+    return createRetrieveTool({
+      retriever,
+      ...pickRagToolMeta(configService),
+    });
+  },
+];
+
+/** 从 ai.rag 取出工具的 name / description，缺省值沿用 rag 层的解析。 */
+function pickRagToolMeta(configService: ConfigService): {
+  name: string;
+  description: string;
+} {
+  const options = resolveRagOptions(configService);
+
+  return { name: options.tool.name, description: options.tool.description };
+}

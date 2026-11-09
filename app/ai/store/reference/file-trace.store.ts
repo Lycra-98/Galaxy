@@ -1,7 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import type { TraceStore } from '../store.interface';
-import type { RunRecord } from '../../runtime/runtime.types';
+import type { RunRecord } from '../../contracts';
 
 /**
  * FileTraceStore —— TraceStore 的**唯一**实现（文件版）。

@@ -3,10 +3,10 @@ import fs from 'fs/promises';
 import path from 'path';
 import { createRequire } from 'module';
 import { ConfigService } from '../../config/config.service';
-import { EmbeddingGateway } from '../embedding/embedding.gateway';
 import { VECTOR_STORE } from '../store/store.interface';
 import type { VectorHit, VectorStore } from '../store/store.interface';
 import { resolveRagOptions } from './internal/load-rag-config';
+import { resolveEmbedder } from './internal/load-embedding-config';
 
 const runtimeRequire = createRequire(__filename);
 
@@ -43,7 +43,6 @@ export class RetrieverService {
 
   constructor(
     private readonly configService: ConfigService,
-    private readonly embeddingGateway: EmbeddingGateway,
     @Inject(VECTOR_STORE) private readonly vectorStore: VectorStore,
   ) {}
 
@@ -92,7 +91,9 @@ export class RetrieverService {
         continue;
       }
 
-      const vectors = await this.embeddingGateway.embed(chunks.map((item) => item.text));
+      const vectors = await resolveEmbedder(this.configService).embed(
+        chunks.map((item) => item.text),
+      );
 
       await this.vectorStore.upsert(
         chunks.map((item, position) => ({
@@ -125,7 +126,7 @@ export class RetrieverService {
     const options = resolveRagOptions(this.configService);
     const limit = topK && topK > 0 ? Math.floor(topK) : options.topK;
 
-    const [vector] = await this.embeddingGateway.embed([query]);
+    const [vector] = await resolveEmbedder(this.configService).embed([query]);
 
     if (!vector) {
       throw new Error('向量化没有返回结果，无法检索');

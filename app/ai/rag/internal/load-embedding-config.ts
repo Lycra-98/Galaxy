@@ -1,33 +1,59 @@
 import { ConfigService } from '../../../config/config.service';
-import { OpenAiCompatibleEmbedding } from '../providers/openai-compatible';
-import type {
-  EmbeddingConfig,
-  EmbeddingModelConfig,
-  EmbeddingProvider,
-} from '../embedding.interface';
+import { OpenAIEmbeddings } from '@langchain/openai';
+import type { EmbeddingProvider } from '../../contracts';
+
+/**
+ * ai.embedding 的配置形状 —— 与 ai.llm 完全一致：default + models。
+ * 换向量模型只改 default（或 config.local.js 覆盖），不改调用方。
+ */
+export interface EmbeddingModelConfig {
+  /** 协议；框架内置只认 'openai-compatible'（embeddings 端点）。 */
+  provider?: string;
+  baseURL?: string;
+  model?: string;
+  apiKey?: string;
+  /** 单次请求最多几条文本，缺省 10。 */
+  batchSize?: number;
+  /** 单次请求超时，缺省 20s。 */
+  timeoutMs?: number;
+  /** 失败重试次数（仅网络错误与 429/5xx），缺省 2。 */
+  retries?: number;
+  headers?: Record<string, string>;
+  /** 业务自写实现（类 / 工厂 / 实例）。有 use 就不再要求 apiKey。 */
+  use?: unknown;
+}
+
+export interface EmbeddingConfig {
+  default?: string;
+  models?: Record<string, EmbeddingModelConfig>;
+}
+
+/**
+ * 归一后的向量化出口。
+ *
+ * 无论底层是 LangChain 的 OpenAIEmbeddings 还是业务 use: 的实现，
+ * retriever 只认这一种形状 —— 于是检索侧一条分支都不用加。
+ */
+export interface ResolvedEmbedder {
+  embed(texts: string[]): Promise<number[][]>;
+}
 
 /** 配置里出现过的占位密钥，出现即视为「没配」。 */
 const PLACEHOLDER_KEYS = new Set(['xxxx', 'sk-your-key-here']);
 
 /**
- * 从 ai.embedding 解析出一个可用的向量化 provider。
+ * 从 ai.embedding 解析出一个可用的向量化通道。
  *
- * 逐条对齐 llm/internal/load-llm-config.ts：
- *   · 取 ai.embedding → default → models[名字]；
- *   · **use: 分支优先**（业务自写实现，不要求 apiKey、不看 provider）；
- *   · 否则要求 apiKey，且占位值直接报错（不带着空密钥发请求）；
- *   · 最后按 provider 分支，只认 openai-compatible。
- *
- * 任何一项缺失都**直接抛错**，不静默降级 —— 向量服务没有"本地兜底"，
- * 静默降级只会让检索返回空结果，比启动就报错难查得多。
+ * 取值路径：ai.embedding → default → models[名字]。
+ * use: 分支优先；否则要求 apiKey（占位值直接报错），再按 provider 分支。
  *
  * @param configService 已合并多层配置的 ConfigService
  * @param modelName     指定模型；不传则用 ai.embedding.default
  */
-export function resolveEmbeddingProvider(
+export function resolveEmbedder(
   configService: ConfigService,
   modelName?: string,
-): EmbeddingProvider {
+): ResolvedEmbedder {
   const ai = configService.get<{ embedding?: EmbeddingConfig }>('ai');
   const embedding = ai?.embedding;
 
@@ -78,7 +104,7 @@ export function resolveEmbeddingProvider(
     );
   }
 
-  const { baseURL, model: modelId } = model;
+  const { baseURL, model: modelId, headers } = model;
 
   if (!baseURL) {
     throw new Error(`向量模型 "${name}" 缺少 baseURL`);
@@ -87,19 +113,28 @@ export function resolveEmbeddingProvider(
     throw new Error(`向量模型 "${name}" 缺少 model（具体向量模型名）`);
   }
 
-  return new OpenAiCompatibleEmbedding({
-    baseURL,
-    model: modelId,
+  const embeddings = new OpenAIEmbeddings({
     apiKey,
-    batchSize: model.batchSize,
-    timeoutMs: model.timeoutMs,
-    retries: model.retries,
-    headers: model.headers,
+    model: modelId,
+    configuration: {
+      baseURL: baseURL.replace(/\/+$/, ''),
+      ...(headers ? { defaultHeaders: headers } : {}),
+    },
+    ...(model.batchSize ? { batchSize: model.batchSize } : {}),
+    ...(model.timeoutMs ? { timeout: model.timeoutMs } : {}),
+    ...(model.retries !== undefined ? { maxRetries: model.retries } : {}),
   });
+
+  return {
+    embed: (texts: string[]) => embeddings.embedDocuments(texts),
+  };
 }
 
-/** 把 use: 变成可用 provider（类 / 工厂 / 实例三种都收）。 */
-function instantiateProvided(target: unknown, modelName: string): EmbeddingProvider {
+/** 把 use: 变成可用实现（类 / 工厂 / 实例三种都收）。 */
+function instantiateProvided(
+  target: unknown,
+  modelName: string,
+): EmbeddingProvider {
   const usable = (value: unknown): value is EmbeddingProvider =>
     typeof value === 'object' &&
     value !== null &&

@@ -8,13 +8,12 @@ import { ThreadService } from '../../memory/thread.service';
 import { CheckpointService } from '../../memory/checkpoint.service';
 import { GuardrailService } from '../../guardrail/guardrail.service';
 import { ConfigService } from '../../../config/config.service';
-import { ExecutorService } from '../../runtime/executor.service';
-import type { RunOptions } from '../../runtime/orchestrator.service';
-import type { LlmMessage } from '../../llm/llm.interface';
+import { ExecutorService } from '../../tool/executor.service';
+import type { LlmMessage, RunEvent } from '../../contracts';
 import type {
   RunResult,
   StepType,
-} from '../../runtime/runtime.types';
+} from '../../contracts';
 import type { ThreadCheckpoint } from '../../store/store.interface';
 import { buildStructuredTools } from '../langchain/skill-tool.adapter';
 import { LangChainPlannerService } from '../langchain/langchain-planner.service';
@@ -27,13 +26,23 @@ import {
 import type { AgentNode, GraphStep } from './agent.state';
 
 /**
+ * 运行时入口选项 —— 与 T5 的 RunOptions 同形。
+ *
+ * 定义在本文件而不是 contracts：它不是跨层的运行结果，只是本入口的参数；
+ * T5 教材删除后没有别的地方需要引用它。
+ */
+interface RunOptions {
+  onEvent?: (event: RunEvent) => void;
+  threadId?: string;
+}
+
+/**
  * LangGraphOrchestratorService —— HTTP 生产路径的编排器。
  *
- * 与 T5 OrchestratorService 的分工：
- *   runtime/orchestrator.service.ts  教材：手写 while，讲清 plan/execute/observe
- *   本类                             生产：同一套步骤交给 LangGraph 的图执行
+ * 生产路径只有这一套：plan / execute / observe 三个节点交给 LangGraph 执行，
+ * 每一步都同时写 Trace、写返回数组、推 SSE 事件。
  *
- * 对外契约完全一致（run 的三字段 + threadId、SSE 事件名），
+ * 对外契约（run 的三字段 + threadId、SSE 事件名）与历史实现完全一致，
  * 所以 Chat / Trace 前端一行都不用改。
  */
 @Injectable()
@@ -56,8 +65,7 @@ export class LangGraphOrchestratorService {
   /**
    * 跑一次（非流式）。
    *
-   * 签名与 T5 OrchestratorService.run 一致：
-   *   (agentName, input, { onEvent?, threadId? })
+   * 签名：(agentName, input, { onEvent?, threadId? })
    */
   async run(
     agentName: string,

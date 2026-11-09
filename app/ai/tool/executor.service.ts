@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { SkillScannerService } from '../skill/skill-scanner.service';
-import { ToolRegistryService } from '../tool/tool-registry.service';
+import { ToolRegistryService } from './tool-registry.service';
 import type { SkillContext } from '../skill/skill.interface';
 
 /**

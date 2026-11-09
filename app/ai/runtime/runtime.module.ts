@@ -1,33 +1,24 @@
 import { Module } from '@nestjs/common';
-import { LlmModule } from '../llm/llm.module';
 import { SkillModule } from '../skill/skill.module';
 import { ToolModule } from '../tool/tool.module';
 import { AgentModule } from '../agent/agent.module';
 import { TraceModule } from '../trace/trace.module';
 import { MemoryModule } from '../memory/memory.module';
 import { GuardrailModule } from '../guardrail/guardrail.module';
-import { PlannerService } from './planner.service';
-import { ExecutorService } from './executor.service';
-import { OrchestratorService } from './orchestrator.service';
+import { LangChainPlannerService } from './langchain/langchain-planner.service';
+import { LangGraphOrchestratorService } from './langgraph/langgraph-orchestrator.service';
 
 /**
- * RuntimeModule —— 编排三件套。
+ * RuntimeModule —— HTTP 生产路径的编排装配。
  *
- * 依赖全部来自已有模块的导出，运行时自己**不 New 任何东西**：
- *   LlmGateway          → LlmModule
- *   SkillScannerService → SkillModule
- *   ToolRegistryService → ToolModule
- *   AgentScannerService → AgentModule
- *   TraceService        → TraceModule
- *   ThreadService / CheckpointService → MemoryModule
- *   GuardrailService    → GuardrailModule
+ * 生产路径：LangChain Planner + LangGraph 图，只导出 LangGraphOrchestratorService。
+ * 编排的每一步都落成 Trace step，字段仍是 runId / output / steps / threadId。
  *
- * 对外只导出 OrchestratorService：plan / execute 是实现细节，
- * 让外部直接调它们等于绕过编排循环，不是本模块的用法。
+ * ExecutorService 由 ToolModule 提供（从 tool/ 层来，因为它只依赖注册表与技能扫描器），
+ * 本模块通过 imports: [ToolModule] 拿到同一份实例，不再重复注册。
  */
 @Module({
   imports: [
-    LlmModule,
     SkillModule,
     ToolModule,
     AgentModule,
@@ -35,7 +26,7 @@ import { OrchestratorService } from './orchestrator.service';
     MemoryModule,
     GuardrailModule,
   ],
-  providers: [PlannerService, ExecutorService, OrchestratorService],
-  exports: [OrchestratorService],
+  providers: [LangChainPlannerService, LangGraphOrchestratorService],
+  exports: [LangGraphOrchestratorService],
 })
 export class RuntimeModule {}

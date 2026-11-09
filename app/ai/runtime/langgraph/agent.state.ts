@@ -1,7 +1,7 @@
 import { Annotation } from '@langchain/langgraph';
-import type { LlmMessage } from '../../llm/llm.interface';
-import type { ExecuteOutcome } from '../../runtime/executor.service';
-import type { PlanResult, Step } from '../../runtime/runtime.types';
+import type { LlmMessage } from '../../contracts';
+import type { ExecuteOutcome } from '../../tool/executor.service';
+import type { PlanResult, Step } from '../../contracts';
 
 /** LangGraph 的三个业务节点。step 上的 node 字段只允许这三个值。 */
 export type AgentNode = 'plan' | 'execute' | 'observe';
@@ -9,10 +9,10 @@ export type AgentNode = 'plan' | 'execute' | 'observe';
 /**
  * 带观测字段的 step。
  *
- * 为什么不直接改 runtime.types.ts 的 Step：
- *   runtime/ 五件套是 T5 的对照教材，正文一个字符都不动；
- *   LangGraph 的附加观测（node / planner）放在这一层扩展，
- *   对前端是向后兼容的（多两个可选字段，原有 name/type 语义不变）。
+ * 为什么不直接改 contracts 里的 Step：
+ *   contracts 是跨层合同，node / planner 只是本运行时的观测扩展；
+ *   放在这一层继承，合同保持稳定，前端也向后兼容
+ *   （多两个可选字段，原有 name/type 语义不变）。
  */
 export interface GraphStep extends Step {
   node?: AgentNode;

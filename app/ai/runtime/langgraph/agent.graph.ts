@@ -1,7 +1,7 @@
 import { END, START, StateGraph } from '@langchain/langgraph';
 import type { StructuredToolInterface } from '@langchain/core/tools';
-import type { ExecutorService } from '../../runtime/executor.service';
-import type { PlanResult, StepType } from '../../runtime/runtime.types';
+import type { ExecutorService } from '../../tool/executor.service';
+import type { PlanResult, StepType } from '../../contracts';
 import type { LangChainPlannerService } from '../langchain/langchain-planner.service';
 import type { ToolKinds } from '../langchain/skill-tool.adapter';
 import {
