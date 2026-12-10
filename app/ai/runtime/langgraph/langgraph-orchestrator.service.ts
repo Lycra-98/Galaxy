@@ -184,13 +184,24 @@ export class LangGraphOrchestratorService {
         iteration: 0,
         decision: null,
         outcome: null,
+        forcedFinal: false,
       });
 
       const plan = finalState.decision;
 
       if (plan?.action === 'final') {
-        recordStep('final', { output: plan.response });
-        await this.trace.finish(record, 'done', plan.response);
+        // 模型自己收的 → done；预算用完被逼收的 → max-iterations
+        const forced = finalState.forcedFinal === true;
+
+        recordStep('final', {
+          output: plan.response,
+          detail: forced ? '超过轮次上限，强制收尾' : undefined,
+        });
+        await this.trace.finish(
+          record,
+          forced ? 'max-iterations' : 'done',
+          plan.response,
+        );
 
         // 先写历史再返回：客户端拿到结果后立刻追问，历史必须已经在盘上
         await this.persist(threadId, saved, input, plan.response);
@@ -207,7 +218,8 @@ export class LangGraphOrchestratorService {
         return result;
       }
 
-      // ── 超过轮次上限 ──
+      // ── 防御分支：正常情况下图一定以 final 结束 ──
+      // （预算用完时 plan 会强制收尾；这里只兜图本身被中断/异常返回的情况）
       const lastMessage = [...finalState.messages]
         .reverse()
         .find((message) => message.role === 'assistant');
