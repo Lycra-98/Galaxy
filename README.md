@@ -1,4 +1,4 @@
-Elpis
+Galaxy
 
 vue3+node 全栈大型企业级应用框架
 
