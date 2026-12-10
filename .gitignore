@@ -1,0 +1,11 @@
+/node_modules
+config/config.local.js
+app/public/dist
+/logs
+/.vscode
+# 本地的迁移 Prompt（含执行记录与验证结果），不入库
+/docs/elpis-1.0-webpack升vite-Prompt.md
+
+# TypeScript 编译产物（npm run build = nest build）
+/dist
+*.tsbuildinfo
