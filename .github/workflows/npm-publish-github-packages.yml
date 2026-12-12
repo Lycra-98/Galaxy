@@ -4,7 +4,7 @@
 name: galaxy_package_publish
 
 on:
-  release:
+  push:
     branches: [ "develop" ]
 
 jobs:
