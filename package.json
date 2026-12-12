@@ -1,6 +1,9 @@
 {
-  "name": "elpis",
+  "name": "@Lycra-98/galaxy",
   "version": "1.0.0",
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com/"
+  },
   "description": "企业级应用框架",
   "main": "index.js",
   "files": [
@@ -23,10 +26,6 @@
     "build:prod": "node -e \"require('./index.js').frontendBuild('production')\"",
     "lint": "eslint --quiet --ext js,vue .",
     "test": "set \"_ENV=local\"&& mocha \"test/**/*.js\""
-  },
-  "repository": {
-    "type": "git",
-    "url": "https://git.code.tencent.com/caoqiang1/elpis.git"
   },
   "author": "莱卡Lycra",
   "license": "ISC",
